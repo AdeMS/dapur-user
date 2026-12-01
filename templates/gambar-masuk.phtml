@@ -1,0 +1,61 @@
+<?php
+/**
+ * Gambar di lingkaran halaman masuk: koki Dapur AdeMS (garis, mengikuti warna tautan tema).
+ *
+ * Website atau modul bisa menggantinya tanpa menyalin halaman masuk, lewat konfigurasi templates:
+ *
+ *     'templates' => ['map' => ['user::gambar-masuk' => '/path/ke/gambar-masuk.phtml']]
+ *
+ * Gambar pengganti sebaiknya SVG garis selebar sekitar 120-140 px dengan stroke="currentColor" dan aria-hidden="true".
+ * Tanda AdeMS di tengah topi koki bisa diganti atau disembunyikan lewat 'website' => ['tanda' => ...] (inti 2.13).
+ */
+// Tanda (logo) yang diwarnai mengikuti warna garis: $config['website']['tanda'] (lihat helper infoWebsite() inti), bawaan
+// tanda AdeMS dari inti, atau tanpa tanda bila website mengaturnya false atau inti belum punya pengaturan ini.
+$info  = $this->infoWebsite();
+$tanda = method_exists($info, 'tanda') ? $info->tanda() : false;
+if ($tanda === null) {
+    try {
+        $tanda = $this->aset('adems/dapur', 'img/adems-tanda.png', '/asset/dapur/img/adems-tanda.png');
+    } catch (\Laminas\View\Exception\RenderingFailedException) {
+        $tanda = '/asset/dapur/img/adems-tanda.png';
+    }
+}
+$gambarTanda = static fn (string $id, int $x, int $y, int $ukuran): string => $tanda === false ? '' : sprintf(
+    '<mask id="%1$s" style="mask-type:alpha"><image href="%2$s" x="%3$d" y="%4$d" width="%5$d" height="%5$d"/></mask>'
+    . '<rect x="%3$d" y="%4$d" width="%5$d" height="%5$d" fill="currentColor" stroke="none" mask="url(#%1$s)"/>',
+    $id, htmlspecialchars((string) $tanda, ENT_QUOTES), $x, $y, $ukuran,
+);
+?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 140" width="120" height="140" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+    <!-- Topi koki -->
+    <path d="M35 47 C24 47 20 38 24 31 C27 25 33 23 38 25 C40 15 51 10 60 10 C70 10 79 15 81 25 C86 22 93 25 96 31 C100 38 96 47 85 47"/>
+    <path d="M33 35 Q36 30 40 30 M80 30 Q85 30 87 35<?= $tanda === false ? ' M58 18 Q63 16 67 19' : '' ?>" stroke-width="1.6"/>
+    <!-- Tanda AdeMS di tengah topi -->
+    <?= $gambarTanda('userTandaMasuk', 46, 19, 23) ?>
+    <rect x="35" y="46" width="50" height="14" rx="3"/>
+    <path d="M42 50 v6 M48 50 v6 M54 50 v6 M60 50 v6 M66 50 v6 M72 50 v6 M78 50 v6" stroke-width="1.2"/>
+    <!-- Rambut: sisi kepala dan helai poni yang jatuh -->
+    <path d="M37 60 C35 64 36 69 38 72 M83 60 C85 64 84 69 82 72"/>
+    <path d="M49 60 C49 64 46 67 42 68 M53 60 C53 63 52 65 50 66" stroke-width="2"/>
+    <!-- Wajah dan telinga -->
+    <path d="M38 62 C37 78 39 91 47 100 C52 105 56 107 60 107 C64 107 68 105 73 100 C81 91 83 78 82 62"/>
+    <path d="M38 73 C31 71 30 82 38 85 M82 73 C89 71 90 82 82 85"/>
+    <!-- Alis tebal lurus, mata teduh -->
+    <path d="M44 70 L55 69 M65 69 L76 70" stroke-width="3.6"/>
+    <path d="M46 77 Q50 74 54 77 M66 77 Q70 74 74 77" stroke-width="2"/>
+    <circle cx="50" cy="77.4" r="1.7" fill="currentColor" stroke="none"/>
+    <circle cx="70" cy="77.4" r="1.7" fill="currentColor" stroke="none"/>
+    <!-- Hidung lebar -->
+    <path d="M59 79 L57.5 86 M56 87 Q60 90 64 87" stroke-width="2"/>
+    <!-- Janggut tipis -->
+    <path d="M56 103 h.1 M59 104 h.1 M62 103.6 h.1 M65 102.6 h.1" stroke-width="1.6"/>
+    <!-- Senyum bibir tertutup -->
+    <path d="M52 95 Q60 99 68 95"/>
+    <path d="M56.5 99 Q60 100.5 63.5 99" stroke-width="1.6"/>
+    <!-- Leher dan baju koki berkancing dua baris -->
+    <path d="M52 104 L52 112 M68 104 L68 112"/>
+    <path d="M52 112 Q60 116 68 112 M49 116 Q60 122 71 116"/>
+    <path d="M49 116 C38 117 26 124 24 138 M71 116 C82 117 94 124 96 138"/>
+    <path d="M71 116 C68 124 63 129 58 138"/>
+    <circle cx="66" cy="129" r="2.4"/>
+</svg>
