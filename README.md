@@ -214,6 +214,18 @@ login ulang.
 Ikuti langkah dari 1.1 di atas. Selain itu, bila template `user::menu-user` ditimpa sendiri, tambahkan tautan ke
 `$this->alamatProfil`.
 
+### Gambar di halaman masuk
+
+Lingkaran di atas form masuk menampilkan koki Dapur AdeMS dengan tanda AdeMS di topinya (template `user::gambar-masuk`).
+Website bisa menggantinya tanpa menyalin halaman masuk:
+
+```php
+'templates' => ['map' => ['user::gambar-masuk' => '/path/ke/gambar-masuk.phtml']],
+```
+
+Tanda di gambar mengikuti pengaturan `'website' => ['tanda' => ...]` inti Dapur (2.13), dan bisa disembunyikan dengan
+`false`.
+
 ## Pengaturan
 
 Tulis di `config/autoload/*.php` milik inti. Pengaturan berlaku juga untuk semua website, kecuali website
