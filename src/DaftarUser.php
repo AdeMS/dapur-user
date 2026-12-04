@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AdeMS\Dapur\User;
 
+use AdeMS\Dapur\Database\IdBaru;
 use Laminas\Db\Adapter\Adapter;
 use Laminas\Db\ResultSet\ResultSetInterface;
 
@@ -176,7 +177,7 @@ final class DaftarUser
             ? $this->jalankan("INSERT INTO {$this->tUser} (email, nama, kata_sandi, aktif, dibuat_pada, kode) VALUES (?, ?, ?, 1, ?, ?)", [...$data, $this->kodeBaru()])
             : $this->jalankan("INSERT INTO {$this->tUser} (email, nama, kata_sandi, aktif, dibuat_pada) VALUES (?, ?, ?, 1, ?)", $data);
 
-        $id = (int) $this->db->getDriver()->getLastGeneratedValue();
+        $id = IdBaru::dari($this->db);
         if ($this->email->tersedia()) {
             $this->email->tambah($id, $email);
         }
