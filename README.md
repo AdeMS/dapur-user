@@ -12,7 +12,7 @@ beberapa website.
 ## Kebutuhan
 
 - Dapur AdeMS 2.6 atau lebih baru
-- MariaDB atau MySQL yang sudah diatur di `config/autoload/database.local.php` (SQLite juga bisa dipakai)
+- MariaDB/MySQL, PostgreSQL, atau SQLite yang sudah diatur di `config/autoload/database.local.php`
 - [adems/dapur-multiwebsite](https://github.com/AdeMS/dapur-multiwebsite) 1.1 atau lebih baru, bila user dipakai
   per website
 - [adems/dapur-email](https://github.com/AdeMS/dapur-email) 1.0 (ikut terpasang otomatis); fitur email aktif
