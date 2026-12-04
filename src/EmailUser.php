@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AdeMS\Dapur\User;
 
+use AdeMS\Dapur\Database\IdBaru;
 use Laminas\Db\Adapter\Adapter;
 use Laminas\Db\ResultSet\ResultSetInterface;
 
@@ -125,7 +126,7 @@ final class EmailUser
             [$userId, DaftarUser::normalkanEmail($email), $sekarang, $sekarang],
         );
 
-        return (int) $this->db->getDriver()->getLastGeneratedValue();
+        return IdBaru::dari($this->db);
     }
 
     /**
