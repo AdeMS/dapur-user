@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AdeMS\Dapur\User;
 
+use AdeMS\Dapur\Database\DdlPostgres;
 use RuntimeException;
 
 /**
@@ -25,9 +26,11 @@ final class Skema
     public static function tabel(string $platform, NamaTabel $tabel = new NamaTabel()): array
     {
         return match ($platform) {
-            'MySQL'  => self::mysql($tabel),
-            'SQLite' => self::sqlite($tabel),
-            default  => throw new RuntimeException("Modul user belum mendukung database {$platform}."),
+            'MySQL'      => self::mysql($tabel),
+            'SQLite'     => self::sqlite($tabel),
+            // PostgreSQL: struktur MySQL diterjemahkan (tipe, indeks terpisah); lihat adems/dapur-database DdlPostgres.
+            'PostgreSQL' => array_map(DdlPostgres::tabel(...), self::mysql($tabel)),
+            default      => throw new RuntimeException("Modul user belum mendukung database {$platform}."),
         };
     }
 
@@ -40,6 +43,10 @@ final class Skema
      */
     public static function kolom(string $platform, NamaTabel $tabel = new NamaTabel()): array
     {
+        if ($platform === 'PostgreSQL') {
+            return array_map(static fn (array $kolom): array => array_map(DdlPostgres::kolom(...), $kolom), self::kolom('MySQL', $tabel));
+        }
+
         return match ($platform) {
             'MySQL'  => [
                 // 2.2: email yang dipakai user di lingkup ini; kosong berarti email utama.
