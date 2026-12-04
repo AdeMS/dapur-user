@@ -123,7 +123,9 @@ final class SumberLokasi implements DaftarLokasi
         }
 
         $kolom = "k.{$this->q($this->kota['nama'])}";
-        $where = '(' . implode(' OR ', array_fill(0, count($pola), "{$kolom} LIKE ? ESCAPE '!'")) . ')';
+        // MySQL/MariaDB membandingkan tanpa membedakan huruf besar-kecil; PostgreSQL membedakannya, jadi pakai ILIKE.
+        $like  = $this->db->getPlatform()->getName() === 'PostgreSQL' ? 'ILIKE' : 'LIKE';
+        $where = '(' . implode(' OR ', array_fill(0, count($pola), "{$kolom} {$like} ? ESCAPE '!'")) . ')';
 
         // Ambil lebih banyak dari yang ditampilkan, lalu urutkan menurut nama tanpa awalan (lihat urutkan()).
         $ambil    = self::CALON;
