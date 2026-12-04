@@ -25,9 +25,12 @@ use RuntimeException;
  *     ],
  *
  * Hanya 'kota.tabel' yang wajib; provinsi dan negara boleh tidak ada. Nama tabel boleh berawalan nama database
- * ("database.tabel") selama berada di server database yang sama. Tanpa pengaturan ini Lokasi tetap teks bebas.
+ * ("database.tabel", MySQL/MariaDB) atau nama schema ("schema.tabel", PostgreSQL) selama berada di server database
+ * yang sama. Tanpa pengaturan ini Lokasi tetap teks bebas.
  *
  * Pencarian memakai awalan nama (LIKE 'Band%') agar bisa memakai indeks kolom nama; buat indeks itu bila belum ada.
+ * MySQL/MariaDB: indeks biasa pada kolom nama. PostgreSQL: CREATE INDEX ... ON <tabel kota> (lower(<nama>)
+ * text_pattern_ops), karena pencarian di sana memakai LOWER(nama) LIKE.
  */
 final class SumberLokasi implements DaftarLokasi
 {
@@ -123,9 +126,14 @@ final class SumberLokasi implements DaftarLokasi
         }
 
         $kolom = "k.{$this->q($this->kota['nama'])}";
-        // MySQL/MariaDB membandingkan tanpa membedakan huruf besar-kecil; PostgreSQL membedakannya, jadi pakai ILIKE.
-        $like  = $this->db->getPlatform()->getName() === 'PostgreSQL' ? 'ILIKE' : 'LIKE';
-        $where = '(' . implode(' OR ', array_fill(0, count($pola), "{$kolom} {$like} ? ESCAPE '!'")) . ')';
+        // MySQL/MariaDB membandingkan tanpa membedakan huruf besar-kecil; PostgreSQL membedakannya. Di PostgreSQL
+        // dipakai LOWER(nama) LIKE 'teks kecil%' (bukan ILIKE) agar bisa memakai indeks
+        // CREATE INDEX ... ON <tabel kota> (lower(<nama>) text_pattern_ops); ILIKE selalu memindai seluruh tabel.
+        if ($this->db->getPlatform()->getName() === 'PostgreSQL') {
+            $kolom = "LOWER({$kolom})";
+            $pola  = array_map(static fn (string $p): string => mb_strtolower($p, 'UTF-8'), $pola);
+        }
+        $where = '(' . implode(' OR ', array_fill(0, count($pola), "{$kolom} LIKE ? ESCAPE '!'")) . ')';
 
         // Ambil lebih banyak dari yang ditampilkan, lalu urutkan menurut nama tanpa awalan (lihat urutkan()).
         $ambil    = self::CALON;
