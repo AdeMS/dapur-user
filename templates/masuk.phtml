@@ -6,6 +6,9 @@
  * @var string|null $info        pesan berhasil, misalnya setelah kata sandi dibuat
  * @var string|null $alamatLupa  halaman lupa kata sandi, atau null bila email tidak aktif
  * @var string|null $email
+ * @var bool $bisaIngat   kotak "Ingat saya" tampil (tabel perangkat diingat sudah dipasang)
+ * @var bool $ingat       kotak itu dicentang (form dikirim ulang sesudah galat)
+ * @var int $hariIngat
  * @var string $alamatMasuk
  * @var string $tokenCsrf
  * @var string $fieldCsrf
@@ -56,6 +59,13 @@ $this->headTitle('Masuk');
                             <label class="form-label fw-semibold" for="kata_sandi">Kata Sandi</label>
                             <input class="form-control" id="kata_sandi" name="kata_sandi" type="password" autocomplete="current-password" required>
                         </div>
+<?php if ($this->bisaIngat ?? false) : ?>
+                        <div class="form-check mb-3">
+                            <input class="form-check-input" type="checkbox" id="ingat" name="ingat" value="1"<?= ($this->ingat ?? false) ? ' checked' : '' ?> aria-describedby="ingatKet">
+                            <label class="form-check-label" for="ingat">Ingat saya di perangkat ini</label>
+                            <div class="form-text" id="ingatKet">Tetap masuk selama dipakai paling tidak sekali dalam <?= (int) $this->hariIngat ?> hari, paling lama <?= \AdeMS\Dapur\User\IngatPerangkat::HARI_MAKS ?> hari. Jangan dicentang di komputer umum.</div>
+                        </div>
+<?php endif ?>
                         <button type="submit" class="btn btn-success w-100 fw-semibold">Masuk</button>
                     </form>
 <?php if ($this->alamatLupa ?? null) : ?>
