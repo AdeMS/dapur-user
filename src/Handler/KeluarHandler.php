@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AdeMS\Dapur\User\Handler;
 
+use AdeMS\Dapur\User\IngatPerangkat;
+use AdeMS\Dapur\User\Middleware\WajibMasukMiddleware;
 use AdeMS\Dapur\User\Pintu;
 use AdeMS\Dapur\User\RiwayatMasuk;
 use AdeMS\Dapur\User\Sesi;
@@ -20,6 +22,7 @@ final class KeluarHandler implements RequestHandlerInterface
     public function __construct(
         private readonly Pintu $pintu,
         private readonly ?RiwayatMasuk $riwayat = null,
+        private readonly ?IngatPerangkat $ingat = null,
     ) {
     }
 
@@ -45,9 +48,22 @@ final class KeluarHandler implements RequestHandlerInterface
             );
         }
 
+        // Keluar juga melupakan perangkat ini ("Ingat saya"), agar tidak masuk lagi otomatis.
+        $pemilih = $sesi->ambil(WajibMasukMiddleware::SESI_INGAT);
+        $cookie  = $request->getCookieParams()[IngatPerangkat::NAMA_COOKIE] ?? null;
+        if ($this->ingat !== null) {
+            foreach ([$pemilih, $cookie] as $p) {
+                if (is_string($p)) {
+                    $this->ingat->lupakan($p);
+                }
+            }
+        }
+
         $sesi->hancurkan();
 
-        return new RedirectResponse($this->pintu->alamatMasuk());
+        $alih = new RedirectResponse($this->pintu->alamatMasuk());
+
+        return $cookie === null ? $alih : $alih->withAddedHeader('Set-Cookie', IngatPerangkat::headerCookie('', 0, $request->getUri()->getScheme() === 'https'));
     }
 
     /** Email yang dipakai untuk login di session ini, atau kosong (session dari versi sebelum 2.2). */
