@@ -44,6 +44,7 @@ final class PabrikLayanan
             RiwayatAkun::class => new RiwayatAkun($c->get(Adapter::class), self::tabel($c)),
             PengaturanUser::class => new PengaturanUser($c->get(Adapter::class), self::tabel($c)),
             TokenUser::class => new TokenUser($c->get(Adapter::class), self::tabel($c)),
+            IngatPerangkat::class => new IngatPerangkat($c->get(Adapter::class), self::tabel($c)),
             FotoUser::class => new FotoUser($c->get(Pengaturan::class)->folderFoto),
             GabungAkun::class => new GabungAkun(
                 $c->get(Adapter::class),
@@ -69,17 +70,17 @@ final class PabrikLayanan
 
     public static function wajibMasuk(ContainerInterface $c, Pintu $pintu): WajibMasukMiddleware
     {
-        return new WajibMasukMiddleware($c->get(DaftarUser::class), $pintu);
+        return new WajibMasukMiddleware($c->get(DaftarUser::class), $pintu, self::ingat($c), $c->get(RiwayatMasuk::class));
     }
 
     public static function masuk(ContainerInterface $c, Pintu $pintu): MasukHandler
     {
-        return new MasukHandler($c->get(Autentikasi::class), $c->get(TemplateRendererInterface::class), $pintu, $c->get(SuratUser::class));
+        return new MasukHandler($c->get(Autentikasi::class), $c->get(TemplateRendererInterface::class), $pintu, $c->get(SuratUser::class), self::ingat($c));
     }
 
     public static function keluar(ContainerInterface $c, Pintu $pintu): KeluarHandler
     {
-        return new KeluarHandler($pintu, $c->get(RiwayatMasuk::class));
+        return new KeluarHandler($pintu, $c->get(RiwayatMasuk::class), self::ingat($c));
     }
 
     /**
@@ -191,6 +192,7 @@ final class PabrikLayanan
             self::penyimpanFoto($c),
             self::sumberLokasi($c),
             $c->get(GabungAkun::class),
+            self::ingat($c),
         );
     }
 
@@ -286,5 +288,11 @@ final class PabrikLayanan
     private static function tabel(ContainerInterface $c): NamaTabel
     {
         return $c->get(Pengaturan::class)->tabel;
+    }
+
+    /** "Ingat saya" (2.10); null bila layanan tidak terdaftar (container lama). */
+    private static function ingat(ContainerInterface $c): ?IngatPerangkat
+    {
+        return $c->has(IngatPerangkat::class) ? $c->get(IngatPerangkat::class) : null;
     }
 }
