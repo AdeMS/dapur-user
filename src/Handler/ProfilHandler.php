@@ -13,6 +13,7 @@ use AdeMS\Dapur\User\FotoUser;
 use AdeMS\Dapur\User\PenyimpanFoto;
 use AdeMS\Dapur\User\GabungAkun;
 use AdeMS\Dapur\User\Identitas;
+use AdeMS\Dapur\User\IngatPerangkat;
 use AdeMS\Dapur\User\Konteks;
 use AdeMS\Dapur\User\Middleware\WajibMasukMiddleware;
 use AdeMS\Dapur\User\PembatasPercobaan;
@@ -76,7 +77,7 @@ final class ProfilHandler implements RequestHandlerInterface
     public const JUMLAH_MAKS    = 480;
 
     /** Tab di halaman Pengaturan & Privasi; bisa dibuka langsung lewat ?tab=... */
-    public const TAB_PENGATURAN = ['akun', 'profil', 'aktivitas', 'riwayat'];
+    public const TAB_PENGATURAN = ['akun', 'profil', 'aktivitas', 'riwayat', 'perangkat'];
 
     /** Bagian form yang ada di tab Profil (lainnya di tab Akun Saya). */
     private const BAGIAN_PROFIL = ['foto', 'riwayat_foto', 'status', 'tentang', 'profil_website'];
@@ -87,6 +88,7 @@ final class ProfilHandler implements RequestHandlerInterface
         self::HALAMAN_PENGATURAN => [
             'nama', 'sandi', 'email', 'tambah_email', 'utama_email', 'hapus_email', 'email_website',
             'foto', 'hapus_foto', 'pakai_foto', 'buang_foto', 'status', 'tentang', 'nama_website', 'gabung_akun',
+            'lupakan_perangkat', 'lupakan_semua_perangkat',
         ],
     ];
 
@@ -120,6 +122,7 @@ final class ProfilHandler implements RequestHandlerInterface
         private readonly ?PenyimpanFoto $foto = null,
         private readonly ?DaftarLokasi $lokasi = null,
         private readonly ?GabungAkun $gabung = null,
+        private readonly ?IngatPerangkat $ingat = null,
     ) {
         if (! isset(self::AKSI[$jenis])) {
             throw new \InvalidArgumentException("Jenis halaman tidak dikenal: {$jenis}");
@@ -195,6 +198,7 @@ final class ProfilHandler implements RequestHandlerInterface
             'tentang'       => $this->simpanTentang($request, $user, $sesi, $isi),
             'nama_website'  => $this->simpanNamaWebsite($request, $user, $sesi, $isi),
             'gabung_akun'   => $this->gabungAkun($request, $user, $sesi, $isi),
+            'lupakan_perangkat', 'lupakan_semua_perangkat' => $this->lupakanPerangkat($request, $user, $sesi, $isi, $aksi === 'lupakan_semua_perangkat'),
             default => $this->galat($request, $user, null, 'Permintaan tidak dikenal.', 400),
         };
     }
@@ -1171,7 +1175,78 @@ final class ProfilHandler implements RequestHandlerInterface
             'alamatBeranda' => $this->pintu->alamatDasar === '' ? '/' : $this->pintu->alamatDasar,
         ] + ($profil ? [] : $this->dataEmail($user) + $this->dataAkun($user) + [
             'gabungAkun' => $this->dataGabung($user, is_array($data['gabungForm'] ?? null) ? $data['gabungForm'] : []),
+            'bisaIngat'      => $this->ingat?->tersedia() ?? false,
+            'perangkatIngat' => $this->perangkatIngat($request, $user),
         ]), $status);
+    }
+
+    /**
+     * Perangkat yang diingat ("Ingat saya") milik user, yang masih berlaku dengan kata sandi sekarang.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function perangkatIngat(ServerRequestInterface $request, User $user): array
+    {
+        if ($this->ingat === null || ! $this->ingat->tersedia()) {
+            return [];
+        }
+        $sesi  = $request->getAttribute(Sesi::class);
+        $ini   = $sesi instanceof Sesi ? $sesi->ambil(WajibMasukMiddleware::SESI_INGAT) : null;
+        $utc   = new DateTimeZone('UTC');
+        $waktu = fn (string $w): string => (new DateTimeImmutable($w, $utc))->setTimezone($this->zonaWaktu)->format('Y-m-d H:i');
+        $hasil = [];
+        foreach ($this->ingat->daftar($user) as $p) {
+            $hasil[] = [
+                'id'               => $p['id'],
+                'ini'              => $p['pemilih'] === $ini,
+                'lingkup'          => $p['lingkup'],
+                'email'            => $p['email'],
+                'ip'               => $p['ip'],
+                'perangkat'        => Perangkat::ringkas($p['perangkat']),
+                'perangkatLengkap' => $p['perangkat'],
+                'dibuat'           => $waktu($p['dibuat_pada']),
+                'dipakai'          => $waktu($p['dipakai_pada']),
+                'berakhir'         => $waktu($p['kedaluwarsa']),
+            ];
+        }
+
+        return $hasil;
+    }
+
+    /** Melupakan satu perangkat diingat, atau semuanya. @param array<mixed> $isi */
+    private function lupakanPerangkat(ServerRequestInterface $request, User $user, Sesi $sesi, array $isi, bool $semua): ResponseInterface
+    {
+        if ($this->ingat === null || ! $this->ingat->tersedia()) {
+            return $this->galat($request, $user, null, 'Fitur perangkat diingat belum dipasang.', 503);
+        }
+
+        $ini = $sesi->ambil(WajibMasukMiddleware::SESI_INGAT);
+        if ($semua) {
+            $n     = $this->ingat->lupakanSemua($user->id);
+            $kena  = is_string($ini);
+            $pesan = $n > 0 ? "{$n} perangkat dilupakan. Perangkat itu harus masuk dengan kata sandi lagi." : 'Tidak ada perangkat yang diingat.';
+        } else {
+            $id      = is_string($isi['perangkat'] ?? null) && ctype_digit($isi['perangkat']) ? (int) $isi['perangkat'] : 0;
+            $pemilih = $this->ingat->lupakanId($user->id, $id);
+            if ($pemilih === null) {
+                return $this->galat($request, $user, null, 'Perangkat tidak ditemukan; mungkin sudah dilupakan.', 404, ['tab' => 'perangkat']);
+            }
+            $kena  = $pemilih === $ini;
+            $pesan = $kena ? 'Perangkat ini dilupakan. Sesudah session ini berakhir, Anda harus masuk dengan kata sandi lagi.'
+                : 'Perangkat dilupakan. Perangkat itu harus masuk dengan kata sandi lagi.';
+        }
+
+        $alih = new RedirectResponse($this->alamatPengaturan('perangkat'));
+        $sesi->simpan(self::SESI_PESAN, $pesan);
+        if (! $kena) {
+            return $alih;
+        }
+
+        // Perangkat ini sendiri: session yang berjalan tetap berlaku, hanya cookie "Ingat saya" yang dihapus.
+        $sesi->hapus(WajibMasukMiddleware::SESI_INGAT);
+        $sesi->hapus(WajibMasukMiddleware::SESI_INGAT_SENTUH);
+
+        return $alih->withAddedHeader('Set-Cookie', IngatPerangkat::headerCookie('', 0, $request->getUri()->getScheme() === 'https'));
     }
 
     /**
