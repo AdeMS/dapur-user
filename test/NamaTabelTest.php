@@ -64,7 +64,7 @@ final class NamaTabelTest extends TestCase
         $db    = DatabaseUji::baru($tabel);
 
         self::assertEqualsCanonicalizing(
-            ['xyz_user', 'xyz_user_akses', 'xyz_user_percobaan_masuk', 'xyz_user_riwayat_masuk', 'xyz_user_riwayat_akun', 'xyz_user_pengaturan', 'xyz_user_token', 'xyz_user_email', 'xyz_user_profil'],
+            ['xyz_user', 'xyz_user_akses', 'xyz_user_percobaan_masuk', 'xyz_user_riwayat_masuk', 'xyz_user_riwayat_akun', 'xyz_user_pengaturan', 'xyz_user_token', 'xyz_user_email', 'xyz_user_profil', 'xyz_user_ingat'],
             Factory::createSourceFromAdapter($db)->getTableNames(),
         );
 
