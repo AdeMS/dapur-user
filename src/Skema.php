@@ -204,6 +204,26 @@ final class Skema
                 CONSTRAINT {$q("fk_{$a}user_profil_user")} FOREIGN KEY (user_id)
                     REFERENCES {$q($t->user())} (id) ON DELETE CASCADE
             ) {$opsi}",
+            $t->ingat() => "CREATE TABLE IF NOT EXISTS {$q($t->ingat())} (
+                id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                user_id BIGINT UNSIGNED NOT NULL,
+                lingkup VARCHAR(190) NOT NULL,
+                pemilih CHAR(24) NOT NULL,
+                hash CHAR(64) NOT NULL,
+                hash_lama CHAR(64) NULL,
+                diganti_pada DATETIME NULL,
+                sidik_sandi CHAR(64) NOT NULL,
+                email VARCHAR(190) NOT NULL DEFAULT '',
+                ip VARCHAR(45) NOT NULL DEFAULT '',
+                perangkat VARCHAR(255) NOT NULL DEFAULT '',
+                dibuat_pada DATETIME NOT NULL,
+                dipakai_pada DATETIME NOT NULL,
+                kedaluwarsa DATETIME NOT NULL,
+                UNIQUE KEY {$q("uq_{$a}user_ingat_pemilih")} (pemilih),
+                KEY {$q("idx_{$a}user_ingat_user")} (user_id),
+                CONSTRAINT {$q("fk_{$a}user_ingat_user")} FOREIGN KEY (user_id)
+                    REFERENCES {$q($t->user())} (id) ON DELETE CASCADE
+            ) {$opsi}",
         ];
     }
 
@@ -293,6 +313,22 @@ final class Skema
                 nilai TEXT NOT NULL,
                 diubah_pada TEXT NOT NULL,
                 PRIMARY KEY (user_id, lingkup, kunci)
+            )",
+            $t->ingat() => "CREATE TABLE IF NOT EXISTS {$q($t->ingat())} (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL REFERENCES {$q($t->user())} (id) ON DELETE CASCADE,
+                lingkup TEXT NOT NULL,
+                pemilih TEXT NOT NULL UNIQUE,
+                hash TEXT NOT NULL,
+                hash_lama TEXT NULL,
+                diganti_pada TEXT NULL,
+                sidik_sandi TEXT NOT NULL,
+                email TEXT NOT NULL DEFAULT '',
+                ip TEXT NOT NULL DEFAULT '',
+                perangkat TEXT NOT NULL DEFAULT '',
+                dibuat_pada TEXT NOT NULL,
+                dipakai_pada TEXT NOT NULL,
+                kedaluwarsa TEXT NOT NULL
             )",
         ];
     }
