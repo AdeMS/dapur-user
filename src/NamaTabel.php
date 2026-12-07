@@ -83,4 +83,10 @@ final class NamaTabel
     {
         return $this->awalan . 'user_profil';
     }
+
+    /** Perangkat yang diingat ("Ingat saya" di halaman masuk). */
+    public function ingat(): string
+    {
+        return $this->awalan . 'user_ingat';
+    }
 }
