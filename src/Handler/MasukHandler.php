@@ -7,6 +7,7 @@ namespace AdeMS\Dapur\User\Handler;
 use AdeMS\Dapur\User\Autentikasi;
 use AdeMS\Dapur\User\DaftarUser;
 use AdeMS\Dapur\User\HasilMasuk;
+use AdeMS\Dapur\User\IngatPerangkat;
 use AdeMS\Dapur\User\Middleware\WajibMasukMiddleware;
 use AdeMS\Dapur\User\Pintu;
 use AdeMS\Dapur\User\Sesi;
@@ -29,6 +30,7 @@ final class MasukHandler implements RequestHandlerInterface
         private readonly TemplateRendererInterface $renderer,
         private readonly Pintu $pintu,
         private readonly ?SuratUser $surat = null,
+        private readonly ?IngatPerangkat $ingat = null,
     ) {
     }
 
@@ -39,6 +41,11 @@ final class MasukHandler implements RequestHandlerInterface
 
         if ($request->getMethod() !== 'POST') {
             if ($sesi->ambil(WajibMasukMiddleware::SESI_USER) !== null) {
+                return new RedirectResponse($this->pintu->rute());
+            }
+            // Perangkat diingat: halaman dashboard memulihkan loginnya (bila cookie tidak berlaku, cookie dihapus di
+            // sana lalu kembali ke sini dengan form).
+            if ($this->bisaIngat() && preg_match('/^[0-9A-Za-z]{24}\.[0-9A-Za-z]{43}$/', (string) ($request->getCookieParams()[IngatPerangkat::NAMA_COOKIE] ?? '')) === 1) {
                 return new RedirectResponse($this->pintu->rute());
             }
 
@@ -54,7 +61,7 @@ final class MasukHandler implements RequestHandlerInterface
         $csrf  = new TokenCsrf($sesi);
 
         if (! $csrf->sah($isi[TokenCsrf::FIELD] ?? null)) {
-            return $this->halaman($sesi, 'Halaman sudah kedaluwarsa. Silakan coba lagi.', $email, 400);
+            return $this->halaman($sesi, 'Halaman sudah kedaluwarsa. Silakan coba lagi.', $email, 400, null, ($isi['ingat'] ?? '') === '1');
         }
 
         $hasil = $this->autentikasi->masuk(
@@ -66,15 +73,15 @@ final class MasukHandler implements RequestHandlerInterface
         );
 
         if ($hasil->status === HasilMasuk::DIBATASI) {
-            return $this->halaman($sesi, 'Terlalu banyak percobaan. Silakan coba lagi nanti.', $email, 429);
+            return $this->halaman($sesi, 'Terlalu banyak percobaan. Silakan coba lagi nanti.', $email, 429, null, ($isi['ingat'] ?? '') === '1');
         }
 
         if ($hasil->status === HasilMasuk::DOMAIN) {
-            return $this->halaman($sesi, 'Website ini hanya menerima email ' . $this->autentikasi->batasan()->teks() . '. Masuk dengan email tersebut.', $email, 403);
+            return $this->halaman($sesi, 'Website ini hanya menerima email ' . $this->autentikasi->batasan()->teks() . '. Masuk dengan email tersebut.', $email, 403, null, ($isi['ingat'] ?? '') === '1');
         }
 
         if ($hasil->status !== HasilMasuk::BERHASIL || $hasil->user === null) {
-            return $this->halaman($sesi, 'Email atau kata sandi salah.', $email, 401);
+            return $this->halaman($sesi, 'Email atau kata sandi salah.', $email, 401, null, ($isi['ingat'] ?? '') === '1');
         }
 
         $tujuan = $sesi->ambil(WajibMasukMiddleware::SESI_TUJUAN);
@@ -87,10 +94,36 @@ final class MasukHandler implements RequestHandlerInterface
         $sesi->simpan(WajibMasukMiddleware::SESI_SANDI, $hasil->user->sidikSandi());
         $sesi->simpan(WajibMasukMiddleware::SESI_EMAIL, DaftarUser::normalkanEmail($email));
 
-        return new RedirectResponse($this->pintu->tujuanSah($tujuan) ? $tujuan : $this->pintu->rute());
+        $alih = new RedirectResponse($this->pintu->tujuanSah($tujuan) ? $tujuan : $this->pintu->rute());
+        if (($isi['ingat'] ?? '') !== '1' || ! $this->bisaIngat()) {
+            return $alih;
+        }
+
+        // "Ingat saya": cookie lama di browser ini (mis. akun lain) dilupakan dulu.
+        $lama = $request->getCookieParams()[IngatPerangkat::NAMA_COOKIE] ?? null;
+        if (is_string($lama)) {
+            $this->ingat->lupakan($lama);
+        }
+        $baru = $this->ingat->buat(
+            $hasil->user,
+            $this->pintu->lingkup,
+            DaftarUser::normalkanEmail($email),
+            (string) ($request->getServerParams()['REMOTE_ADDR'] ?? ''),
+            $request->getHeaderLine('User-Agent'),
+        );
+        $sesi->simpan(WajibMasukMiddleware::SESI_INGAT, $baru['pemilih']);
+        $sesi->simpan(WajibMasukMiddleware::SESI_INGAT_SENTUH, time());
+
+        return $alih->withAddedHeader('Set-Cookie', IngatPerangkat::headerCookie($baru['nilai'], $baru['umur'], $request->getUri()->getScheme() === 'https'));
     }
 
-    private function halaman(Sesi $sesi, ?string $pesan, string $email, int $status = 200, ?string $info = null): ResponseInterface
+    /** "Ingat saya" bisa dipakai: layanannya ada dan tabelnya sudah dipasang. */
+    private function bisaIngat(): bool
+    {
+        return $this->ingat !== null && $this->ingat->tersedia();
+    }
+
+    private function halaman(Sesi $sesi, ?string $pesan, string $email, int $status = 200, ?string $info = null, bool $ingat = false): ResponseInterface
     {
         return new HtmlResponse($this->renderer->render(self::TEMPLATE, [
             'layout'      => $this->pintu->layout,
@@ -99,6 +132,10 @@ final class MasukHandler implements RequestHandlerInterface
             // Tautan lupa kata sandi hanya tampil bila email bisa dikirim.
             'alamatLupa'  => $this->surat?->aktif() ? $this->pintu->alamatLupaSandi() : null,
             'email'       => $email,
+            // Kotak "Ingat saya" hanya tampil bila tabelnya sudah dipasang.
+            'bisaIngat'   => $this->bisaIngat(),
+            'ingat'       => $ingat,
+            'hariIngat'   => IngatPerangkat::HARI_DIAM,
             'alamatMasuk' => $this->pintu->alamatMasuk(),
             'tokenCsrf'   => (new TokenCsrf($sesi))->token(),
             'fieldCsrf'   => TokenCsrf::FIELD,
