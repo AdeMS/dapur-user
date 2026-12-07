@@ -25,15 +25,21 @@
  * @var list<array{waktu: string, peristiwa: string, label: string, lingkup: string, ip: string, perangkat: string, perangkatLengkap: string}> $riwayat
  * @var int|null $aktivitasLagi  jumlah untuk tombol "Tampilkan lebih banyak" di tab Aktivitas, null bila tidak ada lagi
  * @var int|null $riwayatLagi    sama, untuk tab Riwayat masuk
+ * @var bool $bisaIngat  tabel perangkat diingat sudah dipasang (tab Perangkat diingat tampil)
+ * @var list<array{id: int, ini: bool, lingkup: string, email: string, ip: string, perangkat: string, perangkatLengkap: string, dibuat: string, dipakai: string, berakhir: string}> $perangkatIngat
  * @var string $tokenCsrf
  * @var string $fieldCsrf
  */
+use AdeMS\Dapur\User\IngatPerangkat;
+
 $warnaMasuk = [
     'masuk'       => 'success',
     'gagal'       => 'danger',
     'keluar'      => 'secondary',
     'ganti_sandi' => 'warning',
     'ditolak_domain' => 'warning',
+    'masuk_ingat'    => 'success',
+    'ingat_curiga'   => 'danger',
 ];
 $warnaAkun = [
     'buat_user'   => 'success',
@@ -102,7 +108,9 @@ $bisaEmail = $this->bisaGantiEmail ?? false;
 $riwayat   = $this->riwayat ?? [];
 $aktivitas = $this->aktivitas ?? [];
 $aksi      = $this->escapeHtmlAttr($this->alamatPengaturan);
-$tabs      = ['akun' => 'Akun Saya'] + (($this->profilTersedia ?? false) ? ['profil' => 'Profil'] : []) + ['aktivitas' => 'Aktivitas', 'riwayat' => 'Riwayat masuk'];
+$tabs      = ['akun' => 'Akun Saya'] + (($this->profilTersedia ?? false) ? ['profil' => 'Profil'] : []) + ['aktivitas' => 'Aktivitas', 'riwayat' => 'Riwayat masuk']
+    + (($this->bisaIngat ?? false) ? ['perangkat' => 'Perangkat diingat'] : []);
+$perangkatIngat = $this->perangkatIngat ?? [];
 $tab       = isset($tabs[$this->tab ?? '']) ? $this->tab : 'akun';
 $gabungAkun = $this->gabungAkun ?? null;
 $galatDi   = fn (string $bagian): bool => $this->galat && $this->galatBagian === $bagian;
@@ -542,6 +550,54 @@ $gabungTampil = $gabungAkun !== null && ($gabungAkun['tersedia'] || $gabungAkun[
                 <?= $tombolLagi('riwayat', $this->riwayatLagi ?? null, count($riwayat)) ?>
 <?php endif ?>
             </div>
+<?php if ($this->bisaIngat ?? false) : ?>
+            <div class="tab-pane fade<?= $tab === 'perangkat' ? ' show active' : '' ?>" id="pengaturan-perangkat" role="tabpanel" aria-labelledby="pengaturan-tab-perangkat" tabindex="0">
+                <h2 class="h5">Perangkat diingat</h2>
+                <p class="small text-body-secondary mb-3">Perangkat tempat Anda mencentang "Ingat saya" saat masuk, waktu <?= $this->escapeHtml($this->zonaWaktu) ?>. Perangkat ini tetap masuk tanpa kata sandi selama dipakai paling tidak sekali dalam <?= IngatPerangkat::HARI_DIAM ?> hari, paling lama <?= IngatPerangkat::HARI_MAKS ?> hari. Lupakan perangkat yang tidak Anda kenali, lalu ganti kata sandi. Mengganti kata sandi juga melupakan semua perangkat.</p>
+<?php if ($perangkatIngat === []) : ?>
+                <p class="mb-0">Tidak ada perangkat yang diingat.</p>
+<?php else : ?>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-3">
+                        <thead>
+                            <tr>
+                                <th scope="col">Perangkat</th>
+                                <th scope="col">Terakhir dipakai</th>
+                                <th scope="col">Berakhir paling lambat</th>
+                                <th scope="col">IP</th>
+                                <th scope="col">Lingkup</th>
+                                <th scope="col"><span class="visually-hidden">Tindakan</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+<?php foreach ($perangkatIngat as $p) : ?>
+                            <tr>
+                                <td class="text-nowrap" title="<?= $this->escapeHtmlAttr($p['perangkatLengkap']) ?>"><?= $this->escapeHtml($p['perangkat']) ?><?php if ($p['ini']) : ?> <span class="badge text-bg-success">Perangkat ini</span><?php endif ?></td>
+                                <td class="text-nowrap"><?= $this->escapeHtml($p['dipakai']) ?></td>
+                                <td class="text-nowrap"><?= $this->escapeHtml($p['berakhir']) ?></td>
+                                <td class="text-nowrap"><?= $this->escapeHtml($p['ip']) ?></td>
+                                <td class="text-nowrap"><?= $this->escapeHtml($p['lingkup']) ?></td>
+                                <td class="text-end">
+                                    <form method="post" action="<?= $this->escapeHtmlAttr($this->alamatPengaturan) ?>" class="d-inline">
+                                        <input type="hidden" name="<?= $this->escapeHtmlAttr($this->fieldCsrf) ?>" value="<?= $this->escapeHtmlAttr($this->tokenCsrf) ?>">
+                                        <input type="hidden" name="aksi" value="lupakan_perangkat">
+                                        <input type="hidden" name="perangkat" value="<?= (int) $p['id'] ?>">
+                                        <button class="btn btn-sm btn-outline-danger text-nowrap"><i class="bi bi-x-circle me-1"></i>Lupakan</button>
+                                    </form>
+                                </td>
+                            </tr>
+<?php endforeach ?>
+                        </tbody>
+                    </table>
+                </div>
+                <form method="post" action="<?= $this->escapeHtmlAttr($this->alamatPengaturan) ?>" onsubmit="return confirm('Lupakan semua perangkat? Semuanya harus masuk dengan kata sandi lagi.')">
+                    <input type="hidden" name="<?= $this->escapeHtmlAttr($this->fieldCsrf) ?>" value="<?= $this->escapeHtmlAttr($this->tokenCsrf) ?>">
+                    <input type="hidden" name="aksi" value="lupakan_semua_perangkat">
+                    <button class="btn btn-outline-danger"><i class="bi bi-trash3 me-1"></i>Lupakan semua</button>
+                </form>
+<?php endif ?>
+            </div>
+<?php endif ?>
         </div>
     </div>
 <?php if ($gabungAkun !== null && $gabungAkun['tersedia']) : ?>
