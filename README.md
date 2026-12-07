@@ -47,6 +47,13 @@ vendor/bin/dapur-user buat-admin admin@contoh.com --nama="Nama Lengkap"
 [adems/dapur-database](https://github.com/AdeMS/dapur-database)). Pada Dapur AdeMS sebelum 2.10, pakai
 `vendor/bin/dapur-user pasang`, yang hanya memasang tabel modul ini.
 
+### Memperbarui dari 2.9 ke 2.10
+
+Versi 2.10 menambah [Ingat saya](#ingat-saya) di halaman masuk dan tabel baru `user_ingat`. Jalankan `composer update`
+lalu `php dapur pasang` dari folder inti. Sebelum tabel dibuat, kotak "Ingat saya" tidak tampil dan login berjalan
+seperti sebelumnya. Modul yang membungkus `user::pengaturan-isi` dengan template sendiri perlu meneruskan `bisaIngat`
+dan `perangkatIngat` agar tab **Perangkat diingat** tampil (adems/dapur-dashboard 2.14 sudah).
+
 ### Memperbarui dari 2.6 ke 2.7
 
 Penyimpanan foto profil kini bisa diganti modul lain lewat interface `PenyimpanFoto` (lihat
@@ -630,7 +637,7 @@ terakhir pada halaman kelola user.
 
 ## Riwayat login
 
-Setiap login berhasil, login gagal, keluar, dan ganti kata sandi dicatat bersama lingkup, IP, perangkat (user agent browser), dan
+Setiap login berhasil (juga yang dipulihkan dari perangkat diingat), login gagal, keluar, dan ganti kata sandi dicatat bersama lingkup, IP, perangkat (user agent browser), dan
 waktunya. Sejak 2.2 juga **email yang dipakai**, karena satu akun bisa punya beberapa email. Waktu disimpan dalam UTC; perintah `riwayat` menampilkannya menurut `zona_waktu` (bawaan: zona waktu
 PHP).
 
@@ -644,6 +651,28 @@ PHP).
 
 Tabel `user_percobaan_masuk` berbeda tujuannya: tabel itu hanya menghitung login gagal untuk pembatasan, dan
 isinya dihapus setelah login berhasil.
+
+## Ingat saya
+
+Halaman masuk punya kotak **Ingat saya di perangkat ini** (bawaan tidak dicentang). Tanpa centang, login berakhir
+saat browser ditutup atau sesudah `batas_diam` (bawaan 1 jam) tanpa aktivitas. Dengan centang, browser menyimpan
+cookie `dapur_ingat`; bila session sudah habis, login dipulihkan otomatis dan tercatat di riwayat login sebagai
+**Masuk (diingat)**.
+
+- Berlaku selama perangkat dipakai paling tidak sekali dalam **7 hari**, paling lama **30 hari** sejak login dengan
+  kata sandi. Sesudahnya harus masuk dengan kata sandi lagi.
+- Cookie berisi pemilih dan rahasia acak. Database hanya menyimpan sidik jari SHA-256 rahasianya, jadi salinan
+  database saja tidak cukup untuk masuk. Rahasia diganti setiap kali login dipulihkan.
+- Rahasia yang salah untuk pemilih yang ada dianggap cookie curian: semua perangkat diingat milik akun itu
+  dilupakan dan tercatat sebagai **Cookie diingat ditolak**. Rahasia sebelumnya masih diterima 60 detik, agar
+  beberapa permintaan yang berjalan bersamaan tidak saling menggagalkan.
+- Cookie hanya berlaku di website (lingkup) tempat dibuat; HttpOnly, SameSite=Lax, dan Secure pada HTTPS.
+- **Keluar** melupakan perangkat itu. Mengganti kata sandi (dari halaman, tautan email, atau terminal), atau
+  menonaktifkan akun, membuat semua perangkat diingat tidak berlaku lagi.
+- Pengaturan & Privasi > **Perangkat diingat**: daftar perangkat (browser, terakhir dipakai, batas berakhir, IP,
+  lingkup) dengan tombol **Lupakan** dan **Lupakan semua**. Session yang dipulihkan dari perangkat yang dilupakan
+  ikut berakhir.
+- Mengganti kata sandi, mengganti email, dan menggabungkan akun tetap meminta kata sandi.
 
 ## Memakai login di modul lain
 
@@ -718,6 +747,8 @@ aktif dan nonaktif berlaku di semua lingkup.
   bukan di URL, dan hanya alamat di dalam pintu yang sama yang diterima.
 - Session disimpan di `data/cache/session/`, jadi folder `data/cache/` harus bisa ditulis web server.
 - Tautan email memakai token sekali pakai yang disimpan sebagai hash, dengan batas waktu (lihat [Email](#email)).
+- "Ingat saya" (2.10) memakai cookie terpisah yang rahasianya diganti setiap kali dipakai dan hanya disimpan sebagai
+  sidik jari; lihat [Ingat saya](#ingat-saya).
 - Alamat dan form memakai kode acak akun (2.6), bukan nomor akun, sehingga akun lain tidak bisa ditebak dari alamat.
 
 ## Uji
