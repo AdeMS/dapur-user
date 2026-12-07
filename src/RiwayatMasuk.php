@@ -26,6 +26,12 @@ final class RiwayatMasuk
     /** Email dan kata sandi benar, tetapi website ini hanya menerima email domain tertentu (2.2). */
     public const DITOLAK_DOMAIN = 'ditolak_domain';
 
+    /** Masuk otomatis dari perangkat yang diingat ("Ingat saya", 2.10). */
+    public const MASUK_INGAT = 'masuk_ingat';
+
+    /** Cookie "Ingat saya" dengan rahasia yang salah: kemungkinan dicuri; semua perangkat diingat dilupakan (2.10). */
+    public const INGAT_CURIGA = 'ingat_curiga';
+
     /** Label peristiwa untuk tampilan. */
     private const LABEL = [
         self::MASUK       => 'Masuk',
@@ -33,6 +39,8 @@ final class RiwayatMasuk
         self::KELUAR      => 'Keluar',
         self::GANTI_SANDI => 'Ganti kata sandi',
         self::DITOLAK_DOMAIN => 'Ditolak (domain)',
+        self::MASUK_INGAT    => 'Masuk (diingat)',
+        self::INGAT_CURIGA   => 'Cookie diingat ditolak',
     ];
 
     private const PANJANG_PERANGKAT = 255;
@@ -71,7 +79,7 @@ final class RiwayatMasuk
             );
         }
 
-        if ($peristiwa === self::MASUK && $this->simpanHari > 0) {
+        if (($peristiwa === self::MASUK || $peristiwa === self::MASUK_INGAT) && $this->simpanHari > 0) {
             $this->db->query(
                 "DELETE FROM {$this->tabel} WHERE waktu < ?",
                 [gmdate('Y-m-d H:i:s', time() - $this->simpanHari * 86400)],
