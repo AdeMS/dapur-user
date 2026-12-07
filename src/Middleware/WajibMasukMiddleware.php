@@ -6,7 +6,9 @@ namespace AdeMS\Dapur\User\Middleware;
 
 use AdeMS\Dapur\User\DaftarUser;
 use AdeMS\Dapur\User\Identitas;
+use AdeMS\Dapur\User\IngatPerangkat;
 use AdeMS\Dapur\User\Pintu;
+use AdeMS\Dapur\User\RiwayatMasuk;
 use AdeMS\Dapur\User\Sesi;
 use AdeMS\Dapur\User\User;
 use Laminas\Diactoros\Response\RedirectResponse;
@@ -19,6 +21,10 @@ use Psr\Http\Server\RequestHandlerInterface;
  * Mengarahkan pengunjung yang belum login ke halaman masuk pintu ini. Status user, hak aksesnya ke
  * lingkup pintu, dan sidik jari kata sandinya diperiksa ulang setiap request: setelah kata sandi diganti,
  * session di perangkat lain tidak berlaku lagi.
+ *
+ * Bila session sudah habis tetapi browser membawa cookie "Ingat saya" yang sah (IngatPerangkat), login dipulihkan
+ * tanpa kata sandi: ID session diganti, rahasia cookie diganti, dan tercatat di riwayat sebagai "Masuk (diingat)".
+ * Session yang dipulihkan dari perangkat diingat berakhir bila perangkat itu dilupakan dari perangkat lain.
  */
 final class WajibMasukMiddleware implements MiddlewareInterface
 {
@@ -31,6 +37,10 @@ final class WajibMasukMiddleware implements MiddlewareInterface
 
     /** Email yang dipakai untuk login di session ini (akun bisa punya beberapa email); untuk riwayat login. */
     public const SESI_EMAIL = 'user.email_masuk';
+
+    /** Pemilih cookie "Ingat saya" milik session ini, dan kapan terakhir ditandai masih dipakai (2.10). */
+    public const SESI_INGAT         = 'user.ingat';
+    public const SESI_INGAT_SENTUH  = 'user.ingat_disentuh';
 
     /** Nama atribut request berisi peran user di lingkup pintu ini: 'admin_super', 'admin_web', atau 'anggota'. */
     public const ATRIBUT_PERAN = 'user.peran';
@@ -47,6 +57,8 @@ final class WajibMasukMiddleware implements MiddlewareInterface
     public function __construct(
         private readonly DaftarUser $daftar,
         private readonly Pintu $pintu,
+        private readonly ?IngatPerangkat $ingat = null,
+        private readonly ?RiwayatMasuk $riwayat = null,
     ) {
     }
 
@@ -61,9 +73,17 @@ final class WajibMasukMiddleware implements MiddlewareInterface
             ? $this->daftar->cariId($id)
             : null;
 
-        $peran = $user !== null && $user->aktif && $this->sandiSama($sesi, $user)
+        $peran = $user !== null && $user->aktif && $this->sandiSama($sesi, $user) && $this->ingatMasihAda($sesi)
             ? $this->daftar->peran($user->id, $this->pintu->lingkup)
             : null;
+
+        // Cookie yang perlu dikirim bersama jawaban: diperbarui, atau dihapus bila sudah tidak berlaku.
+        $cookie = null;
+        if ($user === null || $peran === null) {
+            [$user, $peran, $cookie] = $this->pulihkan($request, $sesi);
+        } elseif (is_string($sesi->ambil(self::SESI_INGAT))) {
+            $cookie = $this->sentuh($request, $sesi);
+        }
 
         if ($user === null || $peran === null) {
             if ($id !== null) {
@@ -71,6 +91,8 @@ final class WajibMasukMiddleware implements MiddlewareInterface
                 $sesi->hapus(self::SESI_USER);
                 $sesi->hapus(self::SESI_TERAKHIR);
                 $sesi->hapus(self::SESI_SANDI);
+                $sesi->hapus(self::SESI_INGAT);
+                $sesi->hapus(self::SESI_INGAT_SENTUH);
                 $sesi->gantiId();
             }
 
@@ -82,19 +104,102 @@ final class WajibMasukMiddleware implements MiddlewareInterface
                 }
             }
 
-            return new RedirectResponse($this->pintu->alamatMasuk());
+            $alih = new RedirectResponse($this->pintu->alamatMasuk());
+
+            return $cookie === null ? $alih : $alih->withAddedHeader('Set-Cookie', $cookie);
         }
 
         $sesi->simpan(self::SESI_TERAKHIR, time());
 
         $identitas = Identitas::untuk($user, $this->pintu->lingkup, $this->daftar, $this->pintu);
 
-        return $handler->handle(
+        $jawaban = $handler->handle(
             $request->withAttribute(User::class, $user)
                 ->withAttribute(self::ATRIBUT_PERAN, $peran)
                 ->withAttribute(self::ATRIBUT_EMAIL, $identitas->email)
                 ->withAttribute(self::ATRIBUT_IDENTITAS, $identitas),
         );
+
+        return $cookie === null ? $jawaban : $jawaban->withAddedHeader('Set-Cookie', $cookie);
+    }
+
+    /**
+     * Memulihkan login dari cookie "Ingat saya".
+     *
+     * @return array{0: ?User, 1: ?string, 2: ?string} user, peran, dan header Set-Cookie (atau null)
+     */
+    private function pulihkan(ServerRequestInterface $request, Sesi $sesi): array
+    {
+        $nilai = $request->getCookieParams()[IngatPerangkat::NAMA_COOKIE] ?? null;
+        if (! is_string($nilai) || $this->ingat === null) {
+            return [null, null, null];
+        }
+
+        $aman  = $request->getUri()->getScheme() === 'https';
+        $hapus = IngatPerangkat::headerCookie('', 0, $aman);
+        $ip    = (string) ($request->getServerParams()['REMOTE_ADDR'] ?? '');
+        $alat  = $request->getHeaderLine('User-Agent');
+        try {
+            $hasil = $this->ingat->pulihkan($nilai, $this->pintu->lingkup, $this->daftar->cariId(...), $ip, $alat);
+        } catch (\Throwable $e) {
+            error_log('dapur-user: pulihkan "Ingat saya" gagal: ' . $e->getMessage());
+
+            return [null, null, null];
+        }
+
+        if ($hasil === null) {
+            return [null, null, $hapus];
+        }
+        if (isset($hasil['curiga'])) {
+            $this->riwayat?->catat(RiwayatMasuk::INGAT_CURIGA, $hasil['curiga'], $this->pintu->lingkup, $ip, $alat);
+
+            return [null, null, $hapus];
+        }
+
+        $user  = $hasil['user'];
+        $peran = $this->daftar->peran($user->id, $this->pintu->lingkup);
+        if ($peran === null) {
+            return [null, null, null];
+        }
+
+        // Sama seperti login dengan kata sandi: session baru dengan ID baru.
+        $sesi->gantiId();
+        (new \AdeMS\Dapur\User\TokenCsrf($sesi))->baru();
+        $sesi->simpan(self::SESI_USER, $user->id);
+        $sesi->simpan(self::SESI_TERAKHIR, time());
+        $sesi->simpan(self::SESI_SANDI, $user->sidikSandi());
+        $sesi->simpan(self::SESI_EMAIL, $hasil['email']);
+        $sesi->simpan(self::SESI_INGAT, $hasil['pemilih']);
+        $sesi->simpan(self::SESI_INGAT_SENTUH, time());
+        $this->riwayat?->catat(RiwayatMasuk::MASUK_INGAT, $user->id, $this->pintu->lingkup, $ip, $alat, $hasil['email']);
+
+        return [$user, $peran, $hasil['nilai'] === null ? null : IngatPerangkat::headerCookie($hasil['nilai'], $hasil['umur'], $aman)];
+    }
+
+    /**
+     * Session dari perangkat diingat yang masih berjalan: paling sering sekali sehari perangkat ditandai masih dipakai
+     * dan umur cookie diperpanjang (tanpa mengganti rahasianya).
+     */
+    private function sentuh(ServerRequestInterface $request, Sesi $sesi): ?string
+    {
+        $kapan = $sesi->ambil(self::SESI_INGAT_SENTUH);
+        $nilai = $request->getCookieParams()[IngatPerangkat::NAMA_COOKIE] ?? null;
+        if ($this->ingat === null || (is_int($kapan) && time() - $kapan < 86400) || ! is_string($nilai)
+            || ! str_starts_with($nilai, (string) $sesi->ambil(self::SESI_INGAT) . '.')) {
+            return null;
+        }
+        $sesi->simpan(self::SESI_INGAT_SENTUH, time());
+        $umur = $this->ingat->sentuh((string) $sesi->ambil(self::SESI_INGAT));
+
+        return $umur === null ? null : IngatPerangkat::headerCookie($nilai, $umur, $request->getUri()->getScheme() === 'https');
+    }
+
+    /** Session yang dipulihkan dari perangkat diingat berakhir bila perangkat itu sudah dilupakan. */
+    private function ingatMasihAda(Sesi $sesi): bool
+    {
+        $pemilih = $sesi->ambil(self::SESI_INGAT);
+
+        return ! is_string($pemilih) || $this->ingat === null || $this->ingat->ada($pemilih);
     }
 
     /**
