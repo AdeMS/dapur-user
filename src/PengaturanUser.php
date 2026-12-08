@@ -15,6 +15,9 @@ use Laminas\Db\ResultSet\ResultSetInterface;
  */
 final class PengaturanUser
 {
+    /** Pilihan format jam akun: '24' atau '12' (berlaku di semua website; dipakai helper tanggal() inti). */
+    public const FORMAT_JAM = 'user.format_jam';
+
     private const PANJANG_KUNCI = 190;
     private const PANJANG_NILAI = 255;
 
