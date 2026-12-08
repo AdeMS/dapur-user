@@ -236,7 +236,14 @@ Tanda di gambar mengikuti pengaturan `'website' => ['tanda' => ...]` inti Dapur 
 ## Pengaturan
 
 Tulis di `config/autoload/*.php` milik inti. Pengaturan berlaku juga untuk semua website, kecuali website
-tersebut menimpanya di `config/autoload/*.php` miliknya sendiri:
+tersebut menimpanya di `config/autoload/*.php` miliknya sendiri. Contoh lengkap dengan penjelasan tiap kunci ada di
+[`config/user.local.php.dist`](config/user.local.php.dist):
+
+```bash
+cp vendor/adems/dapur-user/config/user.local.php.dist config/autoload/user.local.php
+```
+
+Ringkasnya:
 
 ```php
 return [
