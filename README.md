@@ -47,6 +47,12 @@ vendor/bin/dapur-user buat-admin admin@contoh.com --nama="Nama Lengkap"
 [adems/dapur-database](https://github.com/AdeMS/dapur-database)). Pada Dapur AdeMS sebelum 2.10, pakai
 `vendor/bin/dapur-user pasang`, yang hanya memasang tabel modul ini.
 
+### Memperbarui dari 2.11 ke 2.12
+
+Tidak ada perubahan tabel. Butuh `adems/dapur-database` ^1.3 dan `adems/dapur-email` ^1.1
+(`composer update "adems/*"`). Sesudahnya `php dapur periksa` ikut memeriksa User dan Email (lihat
+[Pemeriksaan server](#pemeriksaan-server)).
+
 ### Memperbarui dari 2.9 ke 2.10
 
 Versi 2.10 menambah [Ingat saya](#ingat-saya) di halaman masuk dan tabel baru `user_ingat`. Jalankan `composer update`
@@ -680,6 +686,19 @@ cookie `dapur_ingat`; bila session sudah habis, login dipulihkan otomatis dan te
   lingkup) dengan tombol **Lupakan** dan **Lupakan semua**. Session yang dipulihkan dari perangkat yang dilupakan
   ikut berakhir.
 - Mengganti kata sandi, mengganti email, dan menggabungkan akun tetap meminta kata sandi.
+
+## Pemeriksaan server
+
+Dengan [adems/dapur-database](https://github.com/AdeMS/dapur-database) 1.3 dan Dapur AdeMS 2.15, perintah
+`php dapur periksa` ikut memeriksa User (dan Email dari adems/dapur-email, yang dimuat paket ini):
+
+- sudah ada admin super (tanpa itu dashboard utama tidak bisa dimasuki; buat dengan `vendor/bin/dapur-user buat-admin`);
+- ekstensi PHP gd (dengan WebP), fileinfo, dan exif ada untuk foto profil;
+- folder foto bawaan (`'folder_foto'`) bisa ditulis web server, bila foto tidak disimpan oleh paket lain seperti
+  adems/dapur-berkas;
+- sumber saran kota (`'user' => ['lokasi' => ...]`, bila diatur) bisa dibaca.
+
+Nama dan email pemakai tidak pernah ditampilkan.
 
 ## Memakai login di modul lain
 
