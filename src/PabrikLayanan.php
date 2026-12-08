@@ -70,7 +70,31 @@ final class PabrikLayanan
 
     public static function wajibMasuk(ContainerInterface $c, Pintu $pintu): WajibMasukMiddleware
     {
-        return new WajibMasukMiddleware($c->get(DaftarUser::class), $pintu, self::ingat($c), $c->get(RiwayatMasuk::class));
+        return new WajibMasukMiddleware($c->get(DaftarUser::class), $pintu, self::ingat($c), $c->get(RiwayatMasuk::class), self::terapkanFormatJam($c));
+    }
+
+    /**
+     * Menerapkan pilihan format jam akun (Pengaturan & Privasi) ke layanan format jam inti Dapur (App\Format\FormatJam,
+     * sejak Dapur 2.14), sehingga semua jam yang ditulis helper tanggal() mengikutinya. Null bila inti belum punya
+     * layanan itu.
+     */
+    public static function terapkanFormatJam(ContainerInterface $c): ?\Closure
+    {
+        $layanan = 'App\\Format\\FormatJam';
+        if (! $c->has($layanan) || ! $c->has(PengaturanUser::class)) {
+            return null;
+        }
+
+        return static function (User $user) use ($c, $layanan): void {
+            try {
+                $pilihan = $c->get(PengaturanUser::class)->ambil($user->id, PengaturanUser::FORMAT_JAM);
+            } catch (\Throwable) {
+                return; // tabel pengaturan belum dipasang: tetap format bawaan
+            }
+            if ($pilihan !== null) {
+                $c->get($layanan)->atur($pilihan);
+            }
+        };
     }
 
     public static function masuk(ContainerInterface $c, Pintu $pintu): MasukHandler
@@ -193,6 +217,7 @@ final class PabrikLayanan
             self::sumberLokasi($c),
             $c->get(GabungAkun::class),
             self::ingat($c),
+            $c->get(PengaturanUser::class),
         );
     }
 
