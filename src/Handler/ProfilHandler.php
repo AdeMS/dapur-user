@@ -17,6 +17,7 @@ use AdeMS\Dapur\User\IngatPerangkat;
 use AdeMS\Dapur\User\Konteks;
 use AdeMS\Dapur\User\Middleware\WajibMasukMiddleware;
 use AdeMS\Dapur\User\PembatasPercobaan;
+use AdeMS\Dapur\User\PengaturanUser;
 use AdeMS\Dapur\User\PenyajiHalaman;
 use AdeMS\Dapur\User\Perangkat;
 use AdeMS\Dapur\User\Pintu;
@@ -77,7 +78,7 @@ final class ProfilHandler implements RequestHandlerInterface
     public const JUMLAH_MAKS    = 480;
 
     /** Tab di halaman Pengaturan & Privasi; bisa dibuka langsung lewat ?tab=... */
-    public const TAB_PENGATURAN = ['akun', 'profil', 'aktivitas', 'riwayat', 'perangkat'];
+    public const TAB_PENGATURAN = ['akun', 'profil', 'aktivitas', 'riwayat', 'perangkat', 'konfigurasi'];
 
     /** Bagian form yang ada di tab Profil (lainnya di tab Akun Saya). */
     private const BAGIAN_PROFIL = ['foto', 'riwayat_foto', 'status', 'tentang', 'profil_website'];
@@ -88,7 +89,7 @@ final class ProfilHandler implements RequestHandlerInterface
         self::HALAMAN_PENGATURAN => [
             'nama', 'sandi', 'email', 'tambah_email', 'utama_email', 'hapus_email', 'email_website',
             'foto', 'hapus_foto', 'pakai_foto', 'buang_foto', 'status', 'tentang', 'nama_website', 'gabung_akun',
-            'lupakan_perangkat', 'lupakan_semua_perangkat',
+            'lupakan_perangkat', 'lupakan_semua_perangkat', 'format_jam',
         ],
     ];
 
@@ -99,6 +100,10 @@ final class ProfilHandler implements RequestHandlerInterface
         'aktivitas' => 'aktivitas',
         'riwayat'   => 'riwayat',
     ];
+
+    /** Pilihan format jam (sama dengan App\Format\FormatJam di inti Dapur). */
+    public const FORMAT_JAM = ['24', '12'];
+    public const FORMAT_JAM_LABEL = ['24' => '24 jam (21.05)', '12' => '12 jam (9.05 PM)'];
 
     private const PANJANG_NAMA_MAKS  = 190;
     /** Panjang tiap bagian nama (depan, tengah, belakang). */
@@ -123,6 +128,8 @@ final class ProfilHandler implements RequestHandlerInterface
         private readonly ?DaftarLokasi $lokasi = null,
         private readonly ?GabungAkun $gabung = null,
         private readonly ?IngatPerangkat $ingat = null,
+        /** Pilihan format jam akun (2.11); null = pilihan tidak ditampilkan. */
+        private readonly ?PengaturanUser $pengaturanUser = null,
     ) {
         if (! isset(self::AKSI[$jenis])) {
             throw new \InvalidArgumentException("Jenis halaman tidak dikenal: {$jenis}");
@@ -198,6 +205,7 @@ final class ProfilHandler implements RequestHandlerInterface
             'tentang'       => $this->simpanTentang($request, $user, $sesi, $isi),
             'nama_website'  => $this->simpanNamaWebsite($request, $user, $sesi, $isi),
             'gabung_akun'   => $this->gabungAkun($request, $user, $sesi, $isi),
+            'format_jam'    => $this->simpanFormatJam($request, $user, $sesi, $isi),
             'lupakan_perangkat', 'lupakan_semua_perangkat' => $this->lupakanPerangkat($request, $user, $sesi, $isi, $aksi === 'lupakan_semua_perangkat'),
             default => $this->galat($request, $user, null, 'Permintaan tidak dikenal.', 400),
         };
@@ -694,6 +702,25 @@ final class ProfilHandler implements RequestHandlerInterface
      *
      * @param array<mixed> $isi
      */
+    /**
+     * Format jam akun: '24' atau '12'. Berlaku di semua website (dibaca WajibMasukMiddleware lewat
+     * PabrikLayanan::terapkanFormatJam), tidak dicatat di riwayat akun.
+     *
+     * @param array<mixed> $isi
+     */
+    private function simpanFormatJam(ServerRequestInterface $request, User $user, Sesi $sesi, array $isi): ResponseInterface
+    {
+        $format = $isi['format_jam'] ?? null;
+        if ($this->pengaturanUser === null || ! in_array($format, self::FORMAT_JAM, true)) {
+            return $this->galat($request, $user, null, 'Pilihan format jam tidak dikenal.', 422);
+        }
+        $this->pengaturanUser->simpan($user->id, PengaturanUser::FORMAT_JAM, $format);
+
+        $sesi->simpan(self::SESI_PESAN, 'Format jam sudah disimpan: ' . self::FORMAT_JAM_LABEL[$format] . '.');
+
+        return new RedirectResponse($this->alamatPengaturan('konfigurasi'));
+    }
+
     private function simpanStatus(ServerRequestInterface $request, User $user, Sesi $sesi, array $isi): ResponseInterface
     {
         $teks = is_string($isi[ProfilUser::STATUS] ?? null) ? trim($isi[ProfilUser::STATUS]) : '';
@@ -957,6 +984,7 @@ final class ProfilHandler implements RequestHandlerInterface
             'namaBelakang'   => $user->namaBelakang,
             'tentang'        => $isiAkun,
             'statusAkun'     => $isiAkun[ProfilUser::STATUS] ?? '',
+            'formatJam'      => $this->formatJam($user),
             'alamatLokasi'   => $tersedia && $this->lokasiSiap() ? $this->pintu->alamatLokasi() : null,
             'isianTentang'   => array_map(static fn (array $d): array => ['label' => $d[0], 'maks' => $d[1]], ProfilUser::TENTANG),
             'profilWebsite'  => $website === null ? null : [
@@ -966,6 +994,17 @@ final class ProfilHandler implements RequestHandlerInterface
             'namaWebsite'    => $website[ProfilUser::NAMA] ?? '',
             'lingkup'        => $lingkup,
         ];
+    }
+
+    /** Pilihan format jam akun ('24' bila belum dipilih), atau null bila pilihan tidak bisa disimpan. */
+    private function formatJam(User $user): ?string
+    {
+        if ($this->pengaturanUser === null || ! $this->pengaturanUser->tersedia()) {
+            return null;
+        }
+        $f = $this->pengaturanUser->ambil($user->id, PengaturanUser::FORMAT_JAM);
+
+        return in_array($f, self::FORMAT_JAM, true) ? $f : '24';
     }
 
     /**
