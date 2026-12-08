@@ -1,0 +1,53 @@
+<?php
+
+/**
+ * Contoh pengaturan User Dapur AdeMS.
+ *
+ * Salin ke folder inti Dapur (atau ke config/autoload website tertentu, untuk pengaturan khusus website itu):
+ *
+ *     cp vendor/adems/dapur-user/config/user.local.php.dist config/autoload/user.local.php
+ *
+ * File *.local.php diabaikan Git. Semua kunci boleh dihapus: tanpa file ini modul memakai nilai bawaan.
+ * File ini tidak berisi kata sandi, jadi izin biasa (mis. 664) cukup; pastikan web server bisa membacanya.
+ * Sesudah mengubah file ini, hapus cache konfigurasi: composer clear-config-cache
+ */
+
+declare(strict_types=1);
+
+return [
+    'user' => [
+        // Awalan nama tabel (user, user_akses, ...). Lebih baik diatur sekali untuk semua modul di
+        // database.local.php: 'database' => ['awalan_tabel' => 'xyz_'], yang menang atas kunci ini.
+        // 'awalan_tabel' => 'xyz_',
+
+        // Lama riwayat login disimpan, dalam hari; 0 = tidak pernah dihapus.
+        // 'riwayat_hari' => 180,
+
+        // Zona waktu tampilan (riwayat, aktivitas). Database tetap menyimpan UTC. Bawaan: zona waktu PHP.
+        // 'zona_waktu' => 'Asia/Jakarta',
+
+        // Alamat website untuk tautan di email (undangan, lupa kata sandi, ganti email).
+        // Bawaan: diambil dari request yang sedang berjalan (tidak tersedia saat perintah terminal).
+        // 'alamat_website' => 'https://contoh.com',
+
+        // Hanya email dengan domain ini yang bisa ditambahkan dan masuk di website ini (admin super dikecualikan).
+        // Biasanya ditulis di config/autoload milik website tertentu, bukan di inti. Bawaan: semua email.
+        // 'domain_email' => ['kantor.co.id'],
+
+        // Folder foto profil bila adems/dapur-berkas tidak terpasang. Di luar folder public dan harus bisa ditulis
+        // web server (mis. grup web server, 2770). Bawaan: <inti>/data/upload/avatar
+        // 'folder_foto' => '/path/ke/data/upload/avatar',
+
+        // Saran kota untuk isian Lokasi di profil (pilihan). Tanpa pengaturan ini Lokasi tetap teks bebas.
+        // Hanya 'kota' => 'tabel' yang wajib; tabel boleh berawalan nama database atau schema (mis. 'dunia.kota').
+        // Lihat README bagian "Saran kota untuk Lokasi".
+        // 'lokasi' => [
+        //     'kota'     => ['tabel' => 'dunia.kota', 'nama' => 'name', 'induk' => 'provinsi_id'],
+        //     'provinsi' => ['tabel' => 'dunia.provinsi', 'nama' => 'name', 'induk' => 'negara_id'],
+        //     'negara'   => ['tabel' => 'dunia.negara', 'nama' => 'name', 'kode' => 'iso2'],
+        //     'awalan'       => ['Kota ', 'Kabupaten '], // "Band" juga menemukan "Kota Bandung"
+        //     'negara_utama' => 'ID',                    // kota negara ini disarankan lebih dulu
+        //     // 'adapter' => 'nama-layanan-koneksi',   // bila tabel kota ada di koneksi database lain
+        // ],
+    ],
+];
