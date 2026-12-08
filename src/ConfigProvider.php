@@ -27,8 +27,12 @@ final class ConfigProvider
         $email = (new EmailConfigProvider())();
 
         return [
-            // Tabel modul ini dipasang oleh `php dapur pasang` (adems/dapur-database).
-            'dapur'        => ['skema' => [UserSkema::class]],
+            // Tabel modul ini dipasang oleh `php dapur pasang`, dan `php dapur periksa` ikut memeriksa User dan Email
+            // (adems/dapur-database).
+            'dapur'        => [
+                'skema'   => [UserSkema::class],
+                'periksa' => array_merge([PemeriksaanUser::class], $email['dapur']['periksa'] ?? []),
+            ],
             'templates'    => [
                 'paths' => $email['templates']['paths'] + [
                     'user' => [dirname(__DIR__) . '/templates'],
