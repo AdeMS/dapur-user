@@ -24,6 +24,22 @@
  * @var string $tokenCsrf
  * @var string $fieldCsrf
  */
+// Jam mengikuti pilihan format jam akun (24/12) bila inti Dapur sudah punya tanggal()->jam() (2.14); waktu tetap
+// 'Y-m-d H:i' yang sudah dalam zona waktu tampilan.
+$jamLokal = function (?string $w): string {
+    if ($w === null) {
+        return '';
+    }
+    try {
+        $t = $this->tanggal();
+        if (method_exists($t, 'jam') && preg_match('/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})/', $w, $m) === 1) {
+            return $m[1] . ' ' . $t->jam($m[2]);
+        }
+    } catch (\Throwable) {
+    }
+
+    return $w;
+};
 $csrf = '<input type="hidden" name="' . $this->escapeHtmlAttr($this->fieldCsrf) . '" value="'
     . $this->escapeHtmlAttr($this->tokenCsrf) . '">';
 $aksi = $this->escapeHtmlAttr($this->alamatKelola);
@@ -310,7 +326,7 @@ $menuTindakan = function (array $u) use ($aksi, $csrf, $utama): string {
                     <tbody>
 <?php foreach ($this->aktivitas as $i => $a) : ?>
                         <tr id="aktivitas-<?= (int) $i ?>">
-                            <td class="text-nowrap small"><?= $this->escapeHtml($a['waktuSetempat']) ?></td>
+                            <td class="text-nowrap small"><?= $this->escapeHtml($jamLokal($a['waktuSetempat'])) ?></td>
                             <td><span class="badge text-bg-<?= $this->escapeHtmlAttr($warnaPeristiwa[$a['peristiwa']] ?? 'light') ?>"><?= $this->escapeHtml($a['label']) ?></span></td>
                             <td class="small"><?= $this->escapeHtml($a['sasaran']) ?><?= ($a['sasaranSaat'] ?? '') !== '' ? '<div class="text-body-secondary">sebagai ' . $this->escapeHtml($a['sasaranSaat']) . '</div>' : '' ?></td>
                             <td class="small"><?= $this->escapeHtml($a['keterangan']) ?></td>
@@ -460,7 +476,7 @@ $menuTindakan = function (array $u) use ($aksi, $csrf, $utama): string {
                             </td>
 <?php endif ?>
                             <td><?= $a['aktif'] ? '<span class="badge text-bg-success">aktif</span>' : '<span class="badge text-bg-danger">nonaktif</span>' ?></td>
-                            <td class="text-nowrap small"><?= $a['login'] === null ? '<span class="text-body-secondary">belum pernah</span>' : $this->escapeHtml($a['login']) ?></td>
+                            <td class="text-nowrap small"><?= $a['login'] === null ? '<span class="text-body-secondary">belum pernah</span>' : $this->escapeHtml($jamLokal($a['login'])) ?></td>
                             <td class="text-end"><?= $menuTindakan($a) ?><?php if ($a['bisaAturWebsite'] ?? false) { $popup[] = $popupWebsite($a); } ?></td>
                         </tr>
 <?php endforeach ?>
