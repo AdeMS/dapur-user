@@ -31,6 +31,22 @@
  * @var string $fieldCsrf
  */
 use AdeMS\Dapur\User\IngatPerangkat;
+// Jam mengikuti pilihan format jam akun (24/12) bila inti Dapur sudah punya tanggal()->jam() (2.14); waktu tetap
+// 'Y-m-d H:i' yang sudah dalam zona waktu tampilan.
+$jamLokal = function (?string $w): string {
+    if ($w === null) {
+        return '';
+    }
+    try {
+        $t = $this->tanggal();
+        if (method_exists($t, 'jam') && preg_match('/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})/', $w, $m) === 1) {
+            return $m[1] . ' ' . $t->jam($m[2]);
+        }
+    } catch (\Throwable) {
+    }
+
+    return $w;
+};
 
 $warnaMasuk = [
     'masuk'       => 'success',
@@ -109,7 +125,8 @@ $riwayat   = $this->riwayat ?? [];
 $aktivitas = $this->aktivitas ?? [];
 $aksi      = $this->escapeHtmlAttr($this->alamatPengaturan);
 $tabs      = ['akun' => 'Akun Saya'] + (($this->profilTersedia ?? false) ? ['profil' => 'Profil'] : []) + ['aktivitas' => 'Aktivitas', 'riwayat' => 'Riwayat masuk']
-    + (($this->bisaIngat ?? false) ? ['perangkat' => 'Perangkat diingat'] : []);
+    + (($this->bisaIngat ?? false) ? ['perangkat' => 'Perangkat diingat'] : [])
+    + (($this->formatJam ?? null) !== null ? ['konfigurasi' => 'Konfigurasi'] : []);
 $perangkatIngat = $this->perangkatIngat ?? [];
 $tab       = isset($tabs[$this->tab ?? '']) ? $this->tab : 'akun';
 $gabungAkun = $this->gabungAkun ?? null;
@@ -501,7 +518,7 @@ $gabungTampil = $gabungAkun !== null && ($gabungAkun['tersedia'] || $gabungAkun[
                         <tbody>
 <?php foreach ($aktivitas as $i => $a) : ?>
                             <tr id="aktivitas-<?= (int) $i ?>">
-                                <td class="text-nowrap"><?= $this->escapeHtml($a['waktu']) ?></td>
+                                <td class="text-nowrap"><?= $this->escapeHtml($jamLokal($a['waktu'])) ?></td>
                                 <td><span class="badge text-bg-<?= $this->escapeHtmlAttr($warnaAkun[$a['peristiwa']] ?? 'light') ?>"><?= $this->escapeHtml($a['label']) ?></span></td>
                                 <td><?= $this->escapeHtml($a['user'] ?? 'Anda') ?><?= ($a['userSaat'] ?? '') !== '' ? '<div class="small text-body-secondary">sebagai ' . $this->escapeHtml($a['userSaat']) . '</div>' : '' ?></td>
                                 <td><?= $this->escapeHtml($a['keterangan']) ?></td>
@@ -536,7 +553,7 @@ $gabungTampil = $gabungAkun !== null && ($gabungAkun['tersedia'] || $gabungAkun[
                         <tbody>
 <?php foreach ($riwayat as $i => $b) : ?>
                             <tr id="riwayat-<?= (int) $i ?>">
-                                <td class="text-nowrap"><?= $this->escapeHtml($b['waktu']) ?></td>
+                                <td class="text-nowrap"><?= $this->escapeHtml($jamLokal($b['waktu'])) ?></td>
                                 <td><span class="badge text-bg-<?= $this->escapeHtmlAttr($warnaMasuk[$b['peristiwa']] ?? 'light') ?>"><?= $this->escapeHtml($b['label']) ?></span></td>
                                 <td class="text-nowrap"><?= ($b['email'] ?? '') === '' ? '<span class="text-body-secondary">–</span>' : $this->escapeHtml($b['email']) ?></td>
                                 <td class="text-nowrap" title="<?= $this->escapeHtmlAttr($b['perangkatLengkap']) ?>"><?= $this->escapeHtml($b['perangkat']) ?></td>
@@ -573,7 +590,7 @@ $gabungTampil = $gabungAkun !== null && ($gabungAkun['tersedia'] || $gabungAkun[
 <?php foreach ($perangkatIngat as $p) : ?>
                             <tr>
                                 <td class="text-nowrap" title="<?= $this->escapeHtmlAttr($p['perangkatLengkap']) ?>"><?= $this->escapeHtml($p['perangkat']) ?><?php if ($p['ini']) : ?> <span class="badge text-bg-success">Perangkat ini</span><?php endif ?></td>
-                                <td class="text-nowrap"><?= $this->escapeHtml($p['dipakai']) ?></td>
+                                <td class="text-nowrap"><?= $this->escapeHtml($jamLokal($p['dipakai'])) ?></td>
                                 <td class="text-nowrap"><?= $this->escapeHtml($p['berakhir']) ?></td>
                                 <td class="text-nowrap"><?= $this->escapeHtml($p['ip']) ?></td>
                                 <td class="text-nowrap"><?= $this->escapeHtml($p['lingkup']) ?></td>
@@ -596,6 +613,26 @@ $gabungTampil = $gabungAkun !== null && ($gabungAkun['tersedia'] || $gabungAkun[
                     <button class="btn btn-outline-danger"><i class="bi bi-trash3 me-1"></i>Lupakan semua</button>
                 </form>
 <?php endif ?>
+            </div>
+<?php endif ?>
+<?php if (($this->formatJam ?? null) !== null) : ?>
+            <div class="tab-pane fade<?= $tab === 'konfigurasi' ? ' show active' : '' ?>" id="pengaturan-konfigurasi" role="tabpanel" aria-labelledby="pengaturan-tab-konfigurasi" tabindex="0">
+                <h2 class="h5">Konfigurasi</h2>
+                <p class="small text-body-secondary mb-3">Cara tampilan untuk akun Anda. Berlaku di semua website.</p>
+                <form method="post" class="mb-0" id="pengaturan-form-jam">
+                    <?= $csrf ?>
+                    <input type="hidden" name="aksi" value="format_jam">
+                    <label class="form-label user-pengaturan-label" for="pengaturan-format-jam">Format jam</label>
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        <select class="form-select w-auto" id="pengaturan-format-jam" name="format_jam" onchange="this.form.requestSubmit()">
+<?php foreach (\AdeMS\Dapur\User\Handler\ProfilHandler::FORMAT_JAM_LABEL as $nilaiJam => $labelJam) : ?>
+                            <option value="<?= $nilaiJam ?>"<?= $nilaiJam === $this->formatJam ? ' selected' : '' ?>><?= $this->escapeHtml($labelJam) ?></option>
+<?php endforeach ?>
+                        </select>
+                        <noscript><button type="submit" class="btn btn-outline-secondary">Simpan</button></noscript>
+                    </div>
+                    <div class="form-text">Kotak isian jam di form mengikuti setelan HP atau komputer Anda.</div>
+                </form>
             </div>
 <?php endif ?>
         </div>
@@ -781,7 +818,7 @@ $gabungTampil = $gabungAkun !== null && ($gabungAkun['tersedia'] || $gabungAkun[
                             <div class="card h-100 text-center user-foto-riwayat-kartu">
                                 <img src="<?= $this->escapeHtmlAttr($f['url']) ?>" class="card-img-top" alt="<?= $this->escapeHtmlAttr($f['nama']) ?>" loading="lazy">
                                 <div class="card-body p-2">
-                                    <div class="small text-body-secondary"><?= $this->escapeHtml($f['waktu']) ?></div>
+                                    <div class="small text-body-secondary"><?= $this->escapeHtml($jamLokal($f['waktu'])) ?></div>
 <?php if ($f['akun']) : ?>
                                     <span class="badge text-bg-success">Foto akun</span>
 <?php endif ?>
