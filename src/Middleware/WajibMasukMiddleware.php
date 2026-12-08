@@ -11,6 +11,7 @@ use AdeMS\Dapur\User\Pintu;
 use AdeMS\Dapur\User\RiwayatMasuk;
 use AdeMS\Dapur\User\Sesi;
 use AdeMS\Dapur\User\User;
+use Closure;
 use Laminas\Diactoros\Response\RedirectResponse;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -59,6 +60,8 @@ final class WajibMasukMiddleware implements MiddlewareInterface
         private readonly Pintu $pintu,
         private readonly ?IngatPerangkat $ingat = null,
         private readonly ?RiwayatMasuk $riwayat = null,
+        /** Dipanggil sekali sesudah user dipastikan masuk, mis. menerapkan pilihan format jam akun (2.11). */
+        private readonly ?Closure $sesudahMasuk = null,
     ) {
     }
 
@@ -110,6 +113,9 @@ final class WajibMasukMiddleware implements MiddlewareInterface
         }
 
         $sesi->simpan(self::SESI_TERAKHIR, time());
+        if ($this->sesudahMasuk !== null) {
+            ($this->sesudahMasuk)($user);
+        }
 
         $identitas = Identitas::untuk($user, $this->pintu->lingkup, $this->daftar, $this->pintu);
 
