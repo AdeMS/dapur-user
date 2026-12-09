@@ -3,7 +3,8 @@
  * Isi halaman Pengaturan & Privasi, dengan tiga tab:
  * - Akun Saya: nama depan/tengah/belakang, email, serta tombol yang membuka popup Ubah email (bila email bisa
  *   dikirim) dan Atur kata sandi baru;
- * - Profil (sesudah pasang 2.3): foto, Tentang saya, dan (di website) Profil di website ini;
+ * - Profil (sesudah pasang 2.3): di dashboard utama foto akun, status, dan Tentang saya; di website hanya profil
+ *   website ini (foto, nama, dan Tentang khusus website; yang kosong memakai profil akun);
  * - Aktivitas: perubahan pada akun user dan perubahan yang ia lakukan pada akun lain;
  * - Riwayat masuk.
  *
@@ -80,6 +81,10 @@ $fotoSiap     = $this->fotoSiap ?? false;
 $profilWeb    = $this->profilWebsite ?? null;
 $isianTentang = $this->isianTentang ?? [];
 $tentangIsi   = $this->tentang ?? [];
+// Di website: form Tentang berisi isian khusus website ini, isian akun tampil sebagai placeholder (cadangan).
+$tentangWeb      = $profilWeb !== null ? ($this->tentangWebsite ?? []) : null;
+$tentangNilai    = $tentangWeb ?? $tentangIsi;
+$tentangCadangan = $tentangWeb !== null ? $tentangIsi : [];
 $alamatLokasi = $this->alamatLokasi ?? null;
 // Riwayat foto (bila penyimpan foto menyimpannya, mis. adems/dapur-berkas): null = tidak tersedia.
 $riwayatFoto  = $this->riwayatFoto ?? null;
@@ -203,9 +208,14 @@ $formStatus = '<form method="post" action="' . $this->escapeHtmlAttr((string) $t
     .user-foto-kamera-video.user-foto-cermin { transform: scaleX(-1); }
     /* Baris tujuan tombol "Tampilkan lebih banyak" tidak tertutup navbar */
     .user-pengaturan tbody tr { scroll-margin-top: 6rem; }
-    .user-tambah-email { max-width: 22rem; }
+    /* Lebar tetap agar keterangan tidak dipatahkan per kata; di layar sempit mengikuti lebar layar. */
+    .user-tambah-email { width: min(24rem, calc(100vw - 2rem)); padding: .375rem; }
     .user-status { max-width: 30rem; }
-    .user-tambah-email .dropdown-item, .user-tambah-email .dropdown-item-text { white-space: normal; }
+    .user-tambah-email .dropdown-item, .user-tambah-email .dropdown-item-text { display: flex; gap: .75rem; align-items: flex-start; white-space: normal; padding: .5rem .75rem; border-radius: var(--bs-border-radius); }
+    .user-tambah-email .bi { font-size: 1.15rem; line-height: 1.3; flex: none; width: 1.25rem; text-align: center; }
+    .user-tambah-email .user-tambah-judul { display: block; font-weight: 500; }
+    .user-tambah-email .user-tambah-ket { display: block; font-size: .8125rem; color: var(--bs-secondary-color); margin-top: .125rem; }
+    .user-tambah-email li + li { margin-top: .25rem; }
 </style>
 <div class="container py-4 user-pengaturan">
     <div class="card mb-4">
@@ -376,17 +386,20 @@ $gabungTampil = $gabungAkun !== null && ($gabungAkun['tersedia'] || $gabungAkun[
                         <ul class="dropdown-menu user-tambah-email">
 <?php if ($bisaEmail) : ?>
                             <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#pengaturan-popup-tambah-email">
-                                <i class="bi bi-envelope-plus me-2" aria-hidden="true"></i>Tambah email baru
-                                <span class="d-block small text-body-secondary ms-4">Dikonfirmasi lewat tautan yang dikirim ke email itu.</span></button></li>
+                                <i class="bi bi-envelope-plus" aria-hidden="true"></i>
+                                <span><span class="user-tambah-judul">Tambah email baru</span>
+                                <span class="user-tambah-ket">Dikonfirmasi lewat tautan yang dikirim ke email itu.</span></span></button></li>
 <?php endif ?>
 <?php if ($bisaGabung) : ?>
                             <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#pengaturan-popup-gabung-akun">
-                                <i class="bi bi-people me-2" aria-hidden="true"></i>Gabungkan dengan akun lain
-                                <span class="d-block small text-body-secondary ms-4">Punya akun lain di sini dengan email berbeda? Emailnya pindah ke akun ini.</span></button></li>
+                                <i class="bi bi-people" aria-hidden="true"></i>
+                                <span><span class="user-tambah-judul">Gabungkan dengan akun lain</span>
+                                <span class="user-tambah-ket">Punya akun lain di sini dengan email berbeda? Emailnya pindah ke akun ini.</span></span></button></li>
 <?php elseif ($gabungTampil) : ?>
                             <li><span class="dropdown-item-text">
-                                <i class="bi bi-people me-2 text-body-secondary" aria-hidden="true"></i><span class="text-body-secondary">Gabungkan dengan akun lain</span>
-                                <span class="d-block small text-body-secondary ms-4">Akun admin super hanya bisa digabungkan oleh admin server lewat terminal (<code>vendor/bin/dapur-user gabung-akun</code>).</span></span></li>
+                                <i class="bi bi-people text-body-secondary" aria-hidden="true"></i>
+                                <span><span class="user-tambah-judul text-body-secondary">Gabungkan dengan akun lain</span>
+                                <span class="user-tambah-ket">Akun admin super hanya bisa digabungkan oleh admin server lewat terminal (<code class="text-nowrap">vendor/bin/dapur-user gabung-akun</code>).</span></span></span></li>
 <?php endif ?>
                         </ul>
                     </div>
@@ -407,6 +420,7 @@ $gabungTampil = $gabungAkun !== null && ($gabungAkun['tersedia'] || $gabungAkun[
 <?php if ($profilSiap) : ?>
             <div class="tab-pane fade<?= $tab === 'profil' ? ' show active' : '' ?>" id="pengaturan-profil" role="tabpanel" aria-labelledby="pengaturan-tab-profil" tabindex="0">
                 <h2 class="h5">Profil</h2>
+<?php if ($profilWeb === null) : ?>
                 <p class="small text-body-secondary mb-4">Foto dan isian ini tampil di halaman Profil Anda dan bisa dilihat rekan di website yang sama dengan Anda.</p>
                 <section aria-labelledby="pengaturan-judul-foto">
                     <h3 class="h6" id="pengaturan-judul-foto">Foto</h3>
@@ -434,44 +448,10 @@ $gabungTampil = $gabungAkun !== null && ($gabungAkun['tersedia'] || $gabungAkun[
 <?php endif ?>
                 </div>
                 </section>
-                <hr class="my-4">
-                <section aria-labelledby="pengaturan-judul-tentang">
-                    <h3 class="h6" id="pengaturan-judul-tentang">Tentang saya</h3>
-                    <p class="small text-body-secondary">Semua isian boleh dikosongkan.</p>
-<?php if ($galatDi('tentang')) : ?>
-                    <div class="alert alert-danger" role="alert"><?= $this->escapeHtml($this->galat) ?></div>
-<?php endif ?>
-                    <form method="post" action="<?= $aksi ?>" class="col-lg-10 col-xl-8">
-                        <?= $csrf ?>
-                        <input type="hidden" name="aksi" value="tentang">
-<?php foreach ($isianTentang as $kunci => $isian) : ?>
-                        <div class="mb-3">
-                            <label class="form-label user-pengaturan-label" for="pengaturan-tentang-<?= $this->escapeHtmlAttr($kunci) ?>"><?= $this->escapeHtml($isian['label']) ?></label>
-<?php if ($kunci === 'biografi') : ?>
-                            <textarea class="form-control" id="pengaturan-tentang-<?= $this->escapeHtmlAttr($kunci) ?>" name="<?= $this->escapeHtmlAttr($kunci) ?>" rows="4" maxlength="<?= (int) $isian['maks'] ?>"><?= $this->escapeHtml($tentangIsi[$kunci] ?? '') ?></textarea>
-<?php elseif ($kunci === 'lokasi' && $alamatLokasi !== null) : ?>
-                            <div class="user-lokasi" data-user-lokasi="<?= $this->escapeHtmlAttr($alamatLokasi) ?>">
-                                <input class="form-control" id="pengaturan-tentang-lokasi" name="lokasi" type="text" maxlength="<?= (int) $isian['maks'] ?>" value="<?= $this->escapeHtmlAttr($tentangIsi['lokasi'] ?? '') ?>"
-                                       role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="pengaturan-lokasi-saran" aria-describedby="pengaturan-lokasi-ket" autocomplete="off">
-                                <input type="hidden" name="lokasi_id" value="<?= $this->escapeHtmlAttr($tentangIsi['lokasi_id'] ?? '') ?>">
-                                <ul class="dropdown-menu user-lokasi-saran" id="pengaturan-lokasi-saran" role="listbox" aria-label="Saran kota"></ul>
-                            </div>
-                            <div class="form-text" id="pengaturan-lokasi-ket">Ketik minimal 2 huruf nama kota lalu pilih dari saran, atau tulis sendiri.</div>
 <?php else : ?>
-                            <input class="form-control" id="pengaturan-tentang-<?= $this->escapeHtmlAttr($kunci) ?>" name="<?= $this->escapeHtmlAttr($kunci) ?>" type="text" maxlength="<?= (int) $isian['maks'] ?>" value="<?= $this->escapeHtmlAttr($tentangIsi[$kunci] ?? '') ?>">
-<?php endif ?>
-                        </div>
-<?php endforeach ?>
-                        <div class="text-end">
-                            <button type="submit" class="btn btn-success">Simpan Tentang</button>
-                        </div>
-                    </form>
-                </section>
-<?php if ($profilWeb !== null) : ?>
-                <hr class="my-4">
+                <p class="small text-body-secondary mb-4">Nama, foto, dan isian Tentang khusus untuk <code><?= $this->escapeHtml($this->lingkup ?? '') ?></code>, hanya terlihat di website ini. Isian yang dikosongkan memakai profil akun Anda.</p>
                 <section aria-labelledby="pengaturan-judul-profil-website">
-                    <h3 class="h6" id="pengaturan-judul-profil-website">Profil di website ini</h3>
-                    <p class="small text-body-secondary">Nama dan foto khusus untuk <code><?= $this->escapeHtml($this->lingkup ?? '') ?></code>, hanya terlihat di website ini. Kosongkan untuk memakai nama dan foto akun Anda.</p>
+                    <h3 class="h6" id="pengaturan-judul-profil-website">Foto dan nama</h3>
 <?php if ($galatDi('profil_website')) : ?>
                     <div class="alert alert-danger" role="alert"><?= $this->escapeHtml($this->galat) ?></div>
 <?php endif ?>
@@ -495,6 +475,39 @@ $gabungTampil = $gabungAkun !== null && ($gabungAkun['tersedia'] || $gabungAkun[
                     </form>
                 </section>
 <?php endif ?>
+                <hr class="my-4">
+                <section aria-labelledby="pengaturan-judul-tentang">
+                    <h3 class="h6" id="pengaturan-judul-tentang"><?= $profilWeb === null ? 'Tentang saya' : 'Tentang saya di website ini' ?></h3>
+                    <p class="small text-body-secondary"><?= $profilWeb === null ? 'Semua isian boleh dikosongkan.' : 'Isian yang kosong memakai Tentang akun Anda (tampil samar di dalam kotak).' ?></p>
+<?php if ($galatDi('tentang')) : ?>
+                    <div class="alert alert-danger" role="alert"><?= $this->escapeHtml($this->galat) ?></div>
+<?php endif ?>
+                    <form method="post" action="<?= $aksi ?>" class="col-lg-10 col-xl-8">
+                        <?= $csrf ?>
+                        <input type="hidden" name="aksi" value="tentang">
+<?php foreach ($isianTentang as $kunci => $isian) : $nilaiTentang = $tentangNilai[$kunci] ?? ''; $cadangan = $tentangCadangan[$kunci] ?? ''; ?>
+                        <div class="mb-3">
+                            <label class="form-label user-pengaturan-label" for="pengaturan-tentang-<?= $this->escapeHtmlAttr($kunci) ?>"><?= $this->escapeHtml($isian['label']) ?></label>
+<?php if ($kunci === 'biografi') : ?>
+                            <textarea class="form-control" id="pengaturan-tentang-<?= $this->escapeHtmlAttr($kunci) ?>" name="<?= $this->escapeHtmlAttr($kunci) ?>" rows="4" maxlength="<?= (int) $isian['maks'] ?>" placeholder="<?= $this->escapeHtmlAttr($cadangan) ?>"><?= $this->escapeHtml($nilaiTentang) ?></textarea>
+<?php elseif ($kunci === 'lokasi' && $alamatLokasi !== null) : ?>
+                            <div class="user-lokasi" data-user-lokasi="<?= $this->escapeHtmlAttr($alamatLokasi) ?>">
+                                <input class="form-control" id="pengaturan-tentang-lokasi" name="lokasi" type="text" maxlength="<?= (int) $isian['maks'] ?>" value="<?= $this->escapeHtmlAttr($nilaiTentang) ?>" placeholder="<?= $this->escapeHtmlAttr($cadangan) ?>"
+                                       role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="pengaturan-lokasi-saran" aria-describedby="pengaturan-lokasi-ket" autocomplete="off">
+                                <input type="hidden" name="lokasi_id" value="<?= $this->escapeHtmlAttr($tentangNilai['lokasi_id'] ?? '') ?>">
+                                <ul class="dropdown-menu user-lokasi-saran" id="pengaturan-lokasi-saran" role="listbox" aria-label="Saran kota"></ul>
+                            </div>
+                            <div class="form-text" id="pengaturan-lokasi-ket">Ketik minimal 2 huruf nama kota lalu pilih dari saran, atau tulis sendiri.</div>
+<?php else : ?>
+                            <input class="form-control" id="pengaturan-tentang-<?= $this->escapeHtmlAttr($kunci) ?>" name="<?= $this->escapeHtmlAttr($kunci) ?>" type="text" maxlength="<?= (int) $isian['maks'] ?>" value="<?= $this->escapeHtmlAttr($nilaiTentang) ?>" placeholder="<?= $this->escapeHtmlAttr($cadangan) ?>">
+<?php endif ?>
+                        </div>
+<?php endforeach ?>
+                        <div class="text-end">
+                            <button type="submit" class="btn btn-success">Simpan Tentang</button>
+                        </div>
+                    </form>
+                </section>
             </div>
 <?php endif ?>
             <div class="tab-pane fade<?= $tab === 'aktivitas' ? ' show active' : '' ?>" id="pengaturan-aktivitas" role="tabpanel" aria-labelledby="pengaturan-tab-aktivitas" tabindex="0">
