@@ -753,19 +753,22 @@ final class ProfilHandler implements RequestHandlerInterface
     }
 
     /**
-     * Bagian Tentang (pendidikan, lokasi, keahlian, biografi), dilihat rekan di website yang sama.
+     * Bagian Tentang (pendidikan, lokasi, keahlian, biografi), dilihat rekan di website yang sama. Di dashboard utama
+     * yang disimpan Tentang akun; di website, Tentang khusus website itu (isian kosong memakai Tentang akun).
      *
      * @param array<mixed> $isi
      */
     private function simpanTentang(ServerRequestInterface $request, User $user, Sesi $sesi, array $isi): ResponseInterface
     {
-        $nilai = [];
+        $website   = $this->pintu->lingkup !== Konteks::LINGKUP_UTAMA;
+        $kunciData = $website ? 'tentangWebsite' : 'tentang';
+        $nilai     = [];
         foreach (ProfilUser::TENTANG as $kunci => [$label, $maks]) {
             $teks = is_string($isi[$kunci] ?? null) ? trim(str_replace("\r\n", "\n", $isi[$kunci])) : '';
             // Biografi boleh beberapa baris; isian lain satu baris.
             $kendali = $kunci === 'biografi' ? '/[\x00-\x09\x0b-\x1f\x7f]/u' : '/[\x00-\x1f\x7f]/u';
             if (mb_strlen($teks, 'UTF-8') > $maks || preg_match($kendali, $teks) !== 0) {
-                return $this->galat($request, $user, 'tentang', sprintf('%s paling panjang %d karakter.', $label, $maks), 422, ['tentang' => $nilai + [$kunci => $teks, ProfilUser::LOKASI_ID => is_string($isi[ProfilUser::LOKASI_ID] ?? null) ? $isi[ProfilUser::LOKASI_ID] : '']]);
+                return $this->galat($request, $user, 'tentang', sprintf('%s paling panjang %d karakter.', $label, $maks), 422, [$kunciData => $nilai + [$kunci => $teks, ProfilUser::LOKASI_ID => is_string($isi[ProfilUser::LOKASI_ID] ?? null) ? $isi[ProfilUser::LOKASI_ID] : '']]);
             }
 
             $nilai[$kunci] = $teks;
@@ -778,7 +781,7 @@ final class ProfilHandler implements RequestHandlerInterface
 
         $nilai[ProfilUser::LOKASI_ID] = $this->lokasiId($isi, $nilai['lokasi']);
 
-        $berubah = $this->daftar->profil()->simpan($user->id, '', $nilai);
+        $berubah = $this->daftar->profil()->simpan($user->id, $website ? $this->pintu->lingkup : '', $nilai);
         // Nomor kota ikut berubah bersama teks Lokasi, jadi cukup dicatat sebagai "lokasi".
         $berubah = array_values(array_unique(array_map(
             static fn (string $k): string => $k === ProfilUser::LOKASI_ID ? 'lokasi' : $k,
@@ -786,10 +789,10 @@ final class ProfilHandler implements RequestHandlerInterface
         )));
         if ($berubah !== []) {
             $label = array_map(static fn (string $k): string => strtolower(ProfilUser::TENTANG[$k][0]), $berubah);
-            $this->catatAkun($request, $user, RiwayatAkun::UBAH_PROFIL, 'Tentang: ' . implode(', ', $label));
+            $this->catatAkun($request, $user, RiwayatAkun::UBAH_PROFIL, ($website ? 'Tentang di website ini: ' : 'Tentang: ') . implode(', ', $label));
         }
 
-        $sesi->simpan(self::SESI_PESAN, 'Tentang Anda sudah disimpan.');
+        $sesi->simpan(self::SESI_PESAN, $website ? 'Tentang Anda di website ini sudah disimpan.' : 'Tentang Anda sudah disimpan.');
 
         return new RedirectResponse($this->alamatPengaturan('profil'));
     }
@@ -941,7 +944,15 @@ final class ProfilHandler implements RequestHandlerInterface
         $peran     = $diri ? $this->peran($request) : $this->daftar->peran($target->id, $lingkup);
         $peran     = is_string($peran) ? ['nilai' => $peran, 'label' => DaftarUser::label($peran)] : $peran;
 
-        $isi     = $this->daftar->profil()->ambil($target->id);
+        $isi = $this->daftar->profil()->ambil($target->id);
+        // Di website: isian Tentang khusus website itu menggantikan isian akun yang sama; yang kosong memakai isian akun.
+        if ($lingkup !== Konteks::LINGKUP_UTAMA) {
+            foreach ($this->daftar->profil()->ambil($target->id, $lingkup) as $kunci => $nilai) {
+                if (isset(ProfilUser::TENTANG[$kunci]) && $nilai !== '') {
+                    $isi[$kunci] = $nilai;
+                }
+            }
+        }
         $tentang = [];
         foreach (ProfilUser::TENTANG as $kunci => [$label]) {
             if (($isi[$kunci] ?? '') !== '') {
@@ -987,6 +998,8 @@ final class ProfilHandler implements RequestHandlerInterface
             'namaTengah'     => $user->namaTengah,
             'namaBelakang'   => $user->namaBelakang,
             'tentang'        => $isiAkun,
+            // Tentang khusus website ini (null di dashboard utama); isian kosong memakai Tentang akun.
+            'tentangWebsite' => $website === null ? null : array_intersect_key($website, ProfilUser::TENTANG + [ProfilUser::LOKASI_ID => true]),
             'statusAkun'     => $isiAkun[ProfilUser::STATUS] ?? '',
             'formatJam'      => $this->formatJam($user),
             'alamatLokasi'   => $tersedia && $this->lokasiSiap() ? $this->pintu->alamatLokasi() : null,
