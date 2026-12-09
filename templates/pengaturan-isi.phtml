@@ -126,7 +126,7 @@ $aktivitas = $this->aktivitas ?? [];
 $aksi      = $this->escapeHtmlAttr($this->alamatPengaturan);
 $tabs      = ['akun' => 'Akun Saya'] + (($this->profilTersedia ?? false) ? ['profil' => 'Profil'] : []) + ['aktivitas' => 'Aktivitas', 'riwayat' => 'Riwayat masuk']
     + (($this->bisaIngat ?? false) ? ['perangkat' => 'Perangkat diingat'] : [])
-    + (($this->formatJam ?? null) !== null ? ['konfigurasi' => 'Konfigurasi'] : []);
+    + (($this->formatJam ?? null) !== null ? ['pengaturan' => 'Pengaturan'] : []);
 $perangkatIngat = $this->perangkatIngat ?? [];
 $tab       = isset($tabs[$this->tab ?? '']) ? $this->tab : 'akun';
 $gabungAkun = $this->gabungAkun ?? null;
@@ -616,8 +616,8 @@ $gabungTampil = $gabungAkun !== null && ($gabungAkun['tersedia'] || $gabungAkun[
             </div>
 <?php endif ?>
 <?php if (($this->formatJam ?? null) !== null) : ?>
-            <div class="tab-pane fade<?= $tab === 'konfigurasi' ? ' show active' : '' ?>" id="pengaturan-konfigurasi" role="tabpanel" aria-labelledby="pengaturan-tab-konfigurasi" tabindex="0">
-                <h2 class="h5">Konfigurasi</h2>
+            <div class="tab-pane fade<?= $tab === 'pengaturan' ? ' show active' : '' ?>" id="pengaturan-pengaturan" role="tabpanel" aria-labelledby="pengaturan-tab-pengaturan" tabindex="0">
+                <h2 class="h5">Pengaturan</h2>
                 <p class="small text-body-secondary mb-3">Cara tampilan untuk akun Anda. Berlaku di semua website.</p>
                 <form method="post" class="mb-0" id="pengaturan-form-jam">
                     <?= $csrf ?>
@@ -626,12 +626,14 @@ $gabungTampil = $gabungAkun !== null && ($gabungAkun['tersedia'] || $gabungAkun[
                     <div class="d-flex flex-wrap align-items-center gap-2">
                         <select class="form-select w-auto" id="pengaturan-format-jam" name="format_jam" onchange="this.form.requestSubmit()">
 <?php foreach (\AdeMS\Dapur\User\Handler\ProfilHandler::FORMAT_JAM_LABEL as $nilaiJam => $labelJam) : ?>
+<?php // Kunci '24' dan '12' menjadi bilangan bulat di array PHP, jadi diubah ke teks sebelum dibandingkan. ?>
+<?php $nilaiJam = (string) $nilaiJam ?>
                             <option value="<?= $nilaiJam ?>"<?= $nilaiJam === $this->formatJam ? ' selected' : '' ?>><?= $this->escapeHtml($labelJam) ?></option>
 <?php endforeach ?>
                         </select>
                         <noscript><button type="submit" class="btn btn-outline-secondary">Simpan</button></noscript>
                     </div>
-                    <div class="form-text">Kotak isian jam di form mengikuti setelan HP atau komputer Anda.</div>
+                    <div class="form-text">Berlaku untuk jam yang ditampilkan dan isian jam di form, misalnya jam transaksi di Uang AdeMS.</div>
                 </form>
             </div>
 <?php endif ?>
