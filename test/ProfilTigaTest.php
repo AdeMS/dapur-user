@@ -249,18 +249,54 @@ final class ProfilTigaTest extends TestCase
 
     public function testTentang(): void
     {
-        $kirim = fn (array $isi): ResponseInterface => $this->handler(self::WEBSITE)->handle($this->permintaan('POST', self::WEBSITE, $this->ade, ['aksi' => 'tentang'] + $isi));
+        // Di dashboard utama: Tentang akun.
+        $kirim = fn (array $isi): ResponseInterface => $this->handler('dashboard')->handle($this->permintaan('POST', 'dashboard', $this->ade, ['aksi' => 'tentang'] + $isi));
 
         self::assertSame(422, $kirim(['lokasi' => str_repeat('a', 191)])->getStatusCode());
         self::assertSame(422, $kirim(['lokasi' => "Medan\nKota"])->getStatusCode(), 'Hanya biografi yang boleh beberapa baris.');
         self::assertSame('profil', $this->renderer->data['tab'], 'Galat membuka tab Profil.');
         $hasil = $kirim(['pendidikan' => 'S1 Teknik', 'lokasi' => 'Medan', 'keahlian' => '', 'biografi' => "Suka belajar.\r\nSuka bermain."]);
         self::assertSame(302, $hasil->getStatusCode());
-        self::assertSame('/dashboard/pengaturan?tab=profil', $hasil->getHeaderLine('Location'));
+        self::assertStringEndsWith('/pengaturan?tab=profil', $hasil->getHeaderLine('Location'));
 
         self::assertEquals(['pendidikan' => 'S1 Teknik', 'lokasi' => 'Medan', 'biografi' => "Suka belajar.\nSuka bermain."], $this->daftar->profil()->ambil($this->ade));
         $riwayat = (new RiwayatAkun($this->db))->untukUser($this->ade)[0];
         self::assertSame([RiwayatAkun::UBAH_PROFIL, 'Tentang: pendidikan, lokasi, biografi'], [$riwayat['peristiwa'], $riwayat['keterangan']]);
+    }
+
+    public function testTentangPerWebsite(): void
+    {
+        $this->daftar->profil()->simpan($this->ade, '', ['pendidikan' => 'S1 Teknik', 'lokasi' => 'Medan']);
+        $kirim = fn (array $isi): ResponseInterface => $this->handler(self::WEBSITE)->handle($this->permintaan('POST', self::WEBSITE, $this->ade, ['aksi' => 'tentang'] + $isi));
+
+        // Di website: yang disimpan Tentang khusus website itu; Tentang akun tidak berubah.
+        self::assertSame('/dashboard/pengaturan?tab=profil', $kirim(['pendidikan' => 'S2 Manajemen', 'lokasi' => '', 'keahlian' => '', 'biografi' => ''])->getHeaderLine('Location'));
+        self::assertSame(['pendidikan' => 'S2 Manajemen'], $this->daftar->profil()->ambil($this->ade, self::WEBSITE));
+        self::assertEquals(['pendidikan' => 'S1 Teknik', 'lokasi' => 'Medan'], $this->daftar->profil()->ambil($this->ade));
+        $riwayat = (new RiwayatAkun($this->db))->untukUser($this->ade)[0];
+        self::assertSame('Tentang di website ini: pendidikan', $riwayat['keterangan']);
+
+        // Form website berisi isian website; isian akun dikirim sebagai cadangan (placeholder).
+        $this->handler(self::WEBSITE)->handle($this->permintaan('GET', self::WEBSITE, $this->ade, ['tab' => 'profil']));
+        self::assertSame(['pendidikan' => 'S2 Manajemen'], $this->renderer->data['tentangWebsite']);
+        self::assertSame('Medan', $this->renderer->data['tentang']['lokasi']);
+        $this->handler('dashboard')->handle($this->permintaan('GET', 'dashboard', $this->ade, ['tab' => 'profil']));
+        self::assertNull($this->renderer->data['tentangWebsite'], 'dashboard utama: Tentang akun saja');
+
+        // Halaman Profil: isian website menggantikan isian akun yang sama, yang kosong memakai isian akun.
+        $lihat = function (string $lingkup): array {
+            $this->handler($lingkup, ProfilHandler::HALAMAN_PROFIL)->handle($this->permintaan('GET', $lingkup, $this->budi, ['u' => (string) $this->daftar->cariId($this->ade)?->kode]));
+
+            return array_column($this->renderer->data['profil']['tentang'], 'nilai', 'kunci');
+        };
+        self::assertSame(['pendidikan' => 'S2 Manajemen', 'lokasi' => 'Medan'], $lihat(self::WEBSITE));
+        $this->handler('dashboard', ProfilHandler::HALAMAN_PROFIL)->handle($this->permintaan('GET', 'dashboard', $this->ade));
+        self::assertSame(['pendidikan' => 'S1 Teknik', 'lokasi' => 'Medan'], array_column($this->renderer->data['profil']['tentang'], 'nilai', 'kunci'));
+
+        // Dikosongkan lagi: kembali memakai Tentang akun.
+        $kirim(['pendidikan' => '']);
+        self::assertSame([], $this->daftar->profil()->ambil($this->ade, self::WEBSITE));
+        self::assertSame(['pendidikan' => 'S1 Teknik', 'lokasi' => 'Medan'], $lihat(self::WEBSITE));
     }
 
     public function testStatusDiubahDiTempat(): void
@@ -334,8 +370,8 @@ final class ProfilTigaTest extends TestCase
         }
 
         $sumber = new SumberLokasi($this->db, ['kota' => ['tabel' => 'kota', 'induk' => 'provinsi_id'], 'provinsi' => ['tabel' => 'provinsi']]);
-        $kirim  = fn (array $isi): ResponseInterface => $this->handler(self::WEBSITE, lokasi: $sumber)
-            ->handle($this->permintaan('POST', self::WEBSITE, $this->ade, ['aksi' => 'tentang'] + $isi));
+        $kirim  = fn (array $isi): ResponseInterface => $this->handler('dashboard', lokasi: $sumber)
+            ->handle($this->permintaan('POST', 'dashboard', $this->ade, ['aksi' => 'tentang'] + $isi));
         $simpan = fn (): array => $this->daftar->profil()->ambil($this->ade);
 
         $kirim(['lokasi' => 'Kota Medan, Sumatera Utara', 'lokasi_id' => '5']);
