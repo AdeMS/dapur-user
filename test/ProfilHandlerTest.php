@@ -291,6 +291,10 @@ final class ProfilHandlerTest extends TestCase
         $this->get(ProfilHandler::HALAMAN_PENGATURAN, ['tab' => 'riwayat']);
         self::assertSame('riwayat', $this->renderer->data['tab']);
 
+        // Nama tab lama (2.12.0) masih membuka tab yang sama.
+        $this->get(ProfilHandler::HALAMAN_PENGATURAN, ['tab' => 'konfigurasi']);
+        self::assertSame('pengaturan', $this->renderer->data['tab']);
+
         // Form di popup gagal: tab Akun Saya terbuka, popup dibuka template menurut galatBagian.
         $this->post(['aksi' => 'email', 'email_baru' => 'x@contoh.com', 'sandi_sekarang' => 'salah']);
         self::assertSame('akun', $this->renderer->data['tab']);
