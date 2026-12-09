@@ -15,9 +15,9 @@ $info  = $this->infoWebsite();
 $tanda = method_exists($info, 'tanda') ? $info->tanda() : false;
 if ($tanda === null) {
     try {
-        $tanda = $this->aset('adems/dapur', 'img/adems-tanda.png', '/asset/dapur/img/adems-tanda.png');
+        $tanda = $this->aset('adems/dapur', 'img/adems-tanda.png', '/aset/dapur/img/adems-tanda.png');
     } catch (\Laminas\View\Exception\RenderingFailedException) {
-        $tanda = '/asset/dapur/img/adems-tanda.png';
+        $tanda = '/aset/dapur/img/adems-tanda.png';
     }
 }
 $gambarTanda = static fn (string $id, int $x, int $y, int $ukuran): string => $tanda === false ? '' : sprintf(
