@@ -78,7 +78,10 @@ final class ProfilHandler implements RequestHandlerInterface
     public const JUMLAH_MAKS    = 480;
 
     /** Tab di halaman Pengaturan & Privasi; bisa dibuka langsung lewat ?tab=... */
-    public const TAB_PENGATURAN = ['akun', 'profil', 'aktivitas', 'riwayat', 'perangkat', 'konfigurasi'];
+    public const TAB_PENGATURAN = ['akun', 'profil', 'aktivitas', 'riwayat', 'perangkat', 'pengaturan'];
+
+    /** Nama tab lama di halaman Pengaturan & Privasi yang masih diterima: lama => baru. */
+    private const TAB_PENGATURAN_LAMA = ['konfigurasi' => 'pengaturan'];
 
     /** Bagian form yang ada di tab Profil (lainnya di tab Akun Saya). */
     private const BAGIAN_PROFIL = ['foto', 'riwayat_foto', 'status', 'tentang', 'profil_website'];
@@ -162,6 +165,7 @@ final class ProfilHandler implements RequestHandlerInterface
                 return $this->halamanProfil($request, $user, is_string($pesan) ? $pesan : null);
             }
 
+            $tab    = self::TAB_PENGATURAN_LAMA[$tab] ?? $tab;
             $tab    = in_array($tab, self::TAB_PENGATURAN, true) ? $tab : 'akun';
             $jumlah = self::jumlah($request->getQueryParams()['jumlah'] ?? null);
 
@@ -718,7 +722,7 @@ final class ProfilHandler implements RequestHandlerInterface
 
         $sesi->simpan(self::SESI_PESAN, 'Format jam sudah disimpan: ' . self::FORMAT_JAM_LABEL[$format] . '.');
 
-        return new RedirectResponse($this->alamatPengaturan('konfigurasi'));
+        return new RedirectResponse($this->alamatPengaturan('pengaturan'));
     }
 
     private function simpanStatus(ServerRequestInterface $request, User $user, Sesi $sesi, array $isi): ResponseInterface
