@@ -51,6 +51,23 @@ final class FotoHandler implements RequestHandlerInterface
             return new EmptyResponse(404);
         }
 
+        // ?asli=1: foto asli untuk dipotong ulang (Pakai dari riwayat foto), hanya untuk pemiliknya. Penyimpan foto
+        // tanpa foto asli (FotoUser, atau dapur-berkas sebelum 1.5) memberi avatarnya.
+        if (($request->getQueryParams()['asli'] ?? null) === '1') {
+            if (! is_string($kode) || $this->foto->pemilik($kode) !== $user->id) {
+                return new EmptyResponse(404);
+            }
+            $asli  = method_exists($this->foto, 'fileAsli') ? $this->foto->fileAsli($kode) : null;
+            $file  = is_string($asli) && is_file($asli) ? $asli : $file;
+            $jenis = (string) (new \finfo(FILEINFO_MIME_TYPE))->file($file);
+
+            return (new Response(new Stream($file, 'r'), 200))
+                ->withHeader('Content-Type', str_starts_with($jenis, 'image/') ? $jenis : 'application/octet-stream')
+                ->withHeader('Content-Length', (string) filesize($file))
+                ->withHeader('X-Content-Type-Options', 'nosniff')
+                ->withHeader('Cache-Control', 'private, max-age=3600');
+        }
+
         return (new Response(new Stream($file, 'r'), 200))
             ->withHeader('Content-Type', 'image/webp')
             ->withHeader('Content-Length', (string) filesize($file))
