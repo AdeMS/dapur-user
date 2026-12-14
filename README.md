@@ -376,6 +376,13 @@ sebagai foto akun atau foto di website ini, atau dibuang ke tempat sampah berkas
 foto akun atau foto di website mana pun, tidak bisa dibuang. Foto di riwayat yang sedang tidak dipakai hanya bisa
 dilihat pemiliknya. **Hapus foto** di menu foto hanya melepas foto dari profil; fotonya tetap di riwayat.
 
+**Memotong foto** (dapur-user 2.14 dengan Dapur AdeMS 2.19 ke atas): foto yang diunggah dibuka dulu di jendela
+**Potong Foto** (bingkai Persegi atau Bebas). Memilih foto dari riwayat juga membuka foto aslinya di jendela itu:
+**Pakai utuh** memakai foto itu apa adanya, sedangkan hasil potongan disimpan sebagai foto baru. Foto asli diambil
+lewat `<alamat dasar>/foto/<kode>?asli=1`, hanya untuk pemiliknya; penyimpan yang punya method `fileAsli()`
+(FotoBerkas dari dapur-berkas 1.5) memberi foto aslinya, yang lain memberi versi 256 piksel. Di inti yang lebih lama
+foto dikirim utuh seperti sebelumnya.
+
 Modul lain bisa memasang penyimpan sendiri dengan mendaftarkan factory untuk `AdeMS\Dapur\User\PenyimpanFoto::class`.
 
 ### Saran kota untuk Lokasi
