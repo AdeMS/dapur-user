@@ -44,6 +44,21 @@ $csrf = '<input type="hidden" name="' . $this->escapeHtmlAttr($this->fieldCsrf) 
     . $this->escapeHtmlAttr($this->tokenCsrf) . '">';
 $aksi = $this->escapeHtmlAttr($this->alamatKelola);
 $cari = $this->cari ?? '';
+$urut = $this->urut ?? 'nama';
+$arah = $this->arah ?? 'naik';
+// Judul kolom yang bisa diketuk untuk mengurutkan daftar: kolom yang sedang dipakai diberi panah arah; ketuk lagi
+// membalik arah. Kata cari ikut dibawa.
+$kolom = function (string $kunci, string $judul) use ($aksi, $cari, $urut, $arah): string {
+    $aktif  = $kunci === $urut;
+    $bawaan = \AdeMS\Dapur\User\Handler\KelolaUserHandler::URUT[$kunci];
+    $arahBaru = $aktif ? ($arah === 'naik' ? 'turun' : 'naik') : $bawaan;
+    $q = array_filter(['cari' => $cari, 'urut' => $kunci === 'nama' && $arahBaru === 'naik' ? '' : $kunci, 'arah' => $arahBaru === $bawaan ? '' : $arahBaru]);
+    $ikon = $aktif ? ($arah === 'naik' ? 'bi-sort-up' : 'bi-sort-down') : 'bi-arrow-down-up opacity-25';
+
+    return '<a class="text-reset text-decoration-none text-nowrap user-urut' . ($aktif ? ' user-urut-aktif' : '') . '" href="' . $aksi . ($q === [] ? '' : '?' . $this->escapeHtmlAttr(http_build_query($q))) . '"'
+        . ($aktif ? ' aria-sort="' . ($arah === 'naik' ? 'ascending' : 'descending') . '"' : '')
+        . ' title="Urutkan menurut ' . $this->escapeHtmlAttr(mb_strtolower($judul)) . '">' . $this->escapeHtml($judul) . ' <i class="bi ' . $ikon . '" aria-hidden="true"></i></a>';
+};
 // Nama user di daftar: foto kecil, lalu nama (nama di website ini bila ada) yang membuka halaman profilnya.
 $namaUser = function (array $a): string {
     $nama = $a['namaTampil'] ?? $a['nama'];
@@ -61,12 +76,16 @@ $namaUser = function (array $a): string {
         : '');
 };
 // Kotak cari (GET ke halaman ini).
-$formCari = function (int $hasil, string $satuan) use ($cari, $aksi): string {
+$formCari = function (int $hasil, string $satuan) use ($cari, $aksi, $urut, $arah): string {
     $h  = '<form method="get" action="' . $aksi . '" class="d-flex flex-wrap gap-2 mb-3" role="search">';
     $h .= '<input class="form-control form-control-sm" style="max-width: 20rem" type="search" name="cari" maxlength="100" placeholder="Cari nama atau email" aria-label="Cari nama atau email" value="' . $this->escapeHtmlAttr($cari) . '">';
     $h .= '<button type="submit" class="btn btn-sm btn-outline-success"><i class="bi bi-search me-1" aria-hidden="true"></i>Cari</button>';
+    // Urutan tabel yang sedang dipakai ikut terkirim bersama kata cari.
+    if ($urut !== 'nama' || $arah !== 'naik') {
+        $h .= '<input type="hidden" name="urut" value="' . $this->escapeHtmlAttr($urut) . '"><input type="hidden" name="arah" value="' . $this->escapeHtmlAttr($arah) . '">';
+    }
     if ($cari !== '') {
-        $h .= '<a class="btn btn-sm btn-outline-secondary" href="' . $aksi . '">Hapus pencarian</a>';
+        $h .= '<a class="btn btn-sm btn-outline-secondary" href="' . $aksi . ($urut === 'nama' && $arah === 'naik' ? '' : '?' . $this->escapeHtmlAttr(http_build_query(['urut' => $urut, 'arah' => $arah]))) . '">Hapus pencarian</a>';
         $h .= '<span class="small text-body-secondary align-self-center">' . $hasil . ' ' . $satuan . ' cocok dengan <em>' . $this->escapeHtml($cari) . '</em></span>';
     }
 
@@ -417,10 +436,10 @@ $menuTindakan = function (array $u) use ($aksi, $csrf, $utama): string {
                 <table class="table table-sm align-middle mb-0">
                     <thead>
                         <tr>
-                            <th scope="col"><?= $utama ? 'Akun' : 'User' ?></th>
-                            <th scope="col"><?= $utama ? 'Akses' : 'Peran' ?></th>
-                            <th scope="col">Status</th>
-                            <th scope="col">Login terakhir</th>
+                            <th scope="col"><?= $kolom('nama', $utama ? 'Akun' : 'User') ?></th>
+                            <th scope="col"><?= $kolom('peran', $utama ? 'Akses' : 'Peran') ?></th>
+                            <th scope="col"><?= $kolom('status', 'Status') ?></th>
+                            <th scope="col"><?= $kolom('login', 'Login terakhir') ?></th>
                             <th scope="col" class="text-end"><span class="visually-hidden">Tindakan</span></th>
                         </tr>
                     </thead>
