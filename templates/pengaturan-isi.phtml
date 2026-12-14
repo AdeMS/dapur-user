@@ -842,7 +842,7 @@ $gabungTampil = $gabungAkun !== null && ($gabungAkun['tersedia'] || $gabungAkun[
 <?php endif ?>
                                 </div>
                                 <div class="card-footer p-2 d-flex gap-1 justify-content-center">
-                                    <form method="post" action="<?= $aksi ?>">
+                                    <form method="post" action="<?= $aksi ?>" data-user-foto-pakai="<?= $this->escapeHtmlAttr($f['url'] . (str_contains($f['url'], '?') ? '&' : '?') . 'asli=1') ?>">
                                         <?= $csrf ?>
                                         <input type="hidden" name="aksi" value="pakai_foto">
                                         <input type="hidden" name="kode" value="<?= $this->escapeHtmlAttr($f['kode']) ?>">
@@ -1038,10 +1038,21 @@ $gabungTampil = $gabungAkun !== null && ($gabungAkun['tersedia'] || $gabungAkun[
         };
         // Unggah langsung saat file dipilih; file di atas 2 MB ditolak di browser agar tidak perlu dikirim dulu.
         document.querySelectorAll('[data-user-foto-unggah]').forEach((masukan) => {
-            masukan.addEventListener('change', () => {
-                const file = masukan.files[0];
+            masukan.addEventListener('change', async () => {
+                let file = masukan.files[0];
                 if (! file) {
                     return;
+                }
+                // Potong dulu (inti Dapur 2.19 ke atas; inti lama: foto dipakai utuh). Batal = foto tidak jadi diganti.
+                if (window.dapurPotongGambar) {
+                    file = await window.dapurPotongGambar(file, { judul: 'Potong Foto', maks: 1600 });
+                    if (! file) {
+                        masukan.value = '';
+                        return;
+                    }
+                    const dt = new DataTransfer();
+                    dt.items.add(file);
+                    masukan.files = dt.files;
                 }
                 if (file.size > UKURAN_MAKS) {
                     galat(masukan.id, 'Foto terlalu besar (' + (file.size / 1048576).toFixed(1) + ' MB); paling besar 2 MB.');
@@ -1050,6 +1061,55 @@ $gabungTampil = $gabungAkun !== null && ($gabungAkun['tersedia'] || $gabungAkun[
                 }
                 galat(masukan.id, '');
                 masukan.form.submit();
+            });
+        });
+
+        // Pakai dari riwayat foto: foto aslinya dibuka di jendela Potong (inti Dapur 2.19 ke atas). "Pakai utuh" memakai
+        // foto itu apa adanya (pakai_foto, tanpa berkas baru); hasil potongan diunggah sebagai foto baru lewat form unggah
+        // tujuan yang sama (akun atau website). Batal = tidak ada yang berubah.
+        document.querySelectorAll('[data-user-foto-pakai]').forEach((form) => {
+            form.addEventListener('submit', async (e) => {
+                if (! window.dapurPotongGambar || form.dataset.lanjut === '1') {
+                    return;
+                }
+                e.preventDefault();
+                const tombol = form.querySelector('button[type=submit]');
+                tombol.disabled = true;
+                let asli = null;
+                try {
+                    const r = await fetch(form.dataset.userFotoPakai, { credentials: 'same-origin' });
+                    const blob = r.ok ? await r.blob() : null;
+                    asli = blob && blob.type.startsWith('image/') ? new File([blob], 'foto.' + (blob.type.split('/')[1] || 'jpg'), { type: blob.type }) : null;
+                } catch {
+                    asli = null;
+                }
+                tombol.disabled = false;
+                const hasil = asli ? await window.dapurPotongGambar(asli, { judul: 'Potong Foto', maks: 1600 }) : asli;
+                if (asli && ! hasil) {
+                    return;
+                }
+                if (! asli || hasil === asli) {
+                    form.dataset.lanjut = '1';
+                    form.requestSubmit();
+                    return;
+                }
+                const untuk = form.querySelector('[data-user-foto-untuk]').value;
+                const unggah = [...document.querySelectorAll('[data-user-foto-unggah]')]
+                    .find((m) => m.form.querySelector('input[name=untuk]')?.value === untuk);
+                if (! unggah) {
+                    form.dataset.lanjut = '1';
+                    form.requestSubmit();
+                    return;
+                }
+                if (hasil.size > UKURAN_MAKS) {
+                    galat(unggah.id, 'Foto terlalu besar (' + (hasil.size / 1048576).toFixed(1) + ' MB); paling besar 2 MB.');
+                    bootstrap.Modal.getInstance(popupRiwayat)?.hide();
+                    return;
+                }
+                const dt = new DataTransfer();
+                dt.items.add(hasil);
+                unggah.files = dt.files;
+                unggah.form.submit();
             });
         });
 
