@@ -47,6 +47,15 @@ use Psr\Http\Server\RequestHandlerInterface;
  */
 final class KelolaUserHandler implements RequestHandlerInterface
 {
+    /**
+     * Kolom tabel daftar user yang bisa diurutkan (judul kolom bisa diketuk): kunci => arah bawaan saat kolom itu
+     * dipilih. Ketuk lagi = arah sebaliknya (?urut=<kolom>&arah=naik|turun).
+     */
+    public const URUT = ['nama' => 'naik', 'peran' => 'naik', 'status' => 'naik', 'login' => 'turun'];
+
+    /** Urutan peran untuk kolom Peran/Akses: admin super, admin web, anggota, lalu tanpa akses di sini. */
+    private const PERINGKAT_PERAN = [DaftarUser::PERAN_ADMIN_SUPER => 0, DaftarUser::PERAN_ADMIN_WEB => 1, DaftarUser::PERAN_ANGGOTA => 2];
+
     public const TEMPLATE = 'user::kelola-user';
 
     /** Kata sandi sementara user baru; ditampilkan sekali setelah pengalihan, lalu dihapus dari session. */
@@ -114,6 +123,8 @@ final class KelolaUserHandler implements RequestHandlerInterface
                 'sandiBaru' => is_array($baru) ? $baru : null,
                 'tampil'    => ($request->getQueryParams()['tampil'] ?? null) === self::TAMPIL_AKTIVITAS ? self::TAMPIL_AKTIVITAS : self::TAMPIL_AKSES,
                 'cari'      => self::kataCari($request->getQueryParams()['cari'] ?? null),
+                'urut'      => is_string($u = $request->getQueryParams()['urut'] ?? null) && isset(self::URUT[$u]) ? $u : 'nama',
+                'arah'      => in_array($a = $request->getQueryParams()['arah'] ?? null, ['naik', 'turun'], true) ? $a : null,
                 // Tab Aktivitas Terakhir di dashboard utama: saringan lingkup dan jumlah baris.
                 'mintaLingkup'    => is_string($request->getQueryParams()['lingkup'] ?? null) ? $request->getQueryParams()['lingkup'] : '',
                 'jumlahAktivitas' => self::jumlahAktivitas($request->getQueryParams()['jumlah'] ?? null),
@@ -523,6 +534,34 @@ final class KelolaUserHandler implements RequestHandlerInterface
         return $n;
     }
 
+    /**
+     * Daftar user diurutkan menurut kolom tabel: nama tampil, peran (admin super, admin web, anggota; di Semua akun
+     * lalu jumlah akses), status (aktif dulu), atau login terakhir (yang belum pernah login dianggap paling lama).
+     * Nilai yang sama diurutkan menurut nama. $turun membalik urutan kolom itu.
+     *
+     * @param list<array<string, mixed>> $daftar
+     * @return list<array<string, mixed>>
+     */
+    private static function urutkan(array $daftar, string $urut, bool $turun = false): array
+    {
+        $nilai = match ($urut) {
+            'peran'  => static fn (array $a): array => [self::PERINGKAT_PERAN[$a['peran'] ?? ''] ?? 3, -count($a['akses'] ?? [])],
+            'status' => static fn (array $a): array => [$a['aktif'] ? 0 : 1],
+            'login'  => static fn (array $a): array => [(string) ($a['terakhir_masuk'] ?? '')],
+            default  => static fn (array $a): array => [mb_strtolower((string) $a['namaTampil'])],
+        };
+        usort($daftar, static function (array $x, array $y) use ($nilai, $turun): int {
+            $banding = $nilai($x) <=> $nilai($y);
+            if ($turun) {
+                $banding = -$banding;
+            }
+
+            return $banding ?: (strnatcasecmp((string) $x['namaTampil'], (string) $y['namaTampil']) ?: strcasecmp((string) $x['email'], (string) $y['email']));
+        });
+
+        return $daftar;
+    }
+
     /** Kata pencarian dari ?cari=..., dirapikan dan dibatasi panjangnya. */
     private static function kataCari(mixed $nilai): string
     {
@@ -794,7 +833,14 @@ final class KelolaUserHandler implements RequestHandlerInterface
             }
         }
 
-        return $this->penyaji->halaman($this->template, $request, $data + [
+        $urut = is_string($data['urut'] ?? null) && isset(self::URUT[$data['urut']]) ? $data['urut'] : 'nama';
+        $arah = in_array($data['arah'] ?? null, ['naik', 'turun'], true) ? $data['arah'] : self::URUT[$urut];
+        $daftar = self::urutkan($daftar, $urut, $arah === 'turun');
+        if ($semuaAkun !== null) {
+            $semuaAkun = self::urutkan($semuaAkun, $urut, $arah === 'turun');
+        }
+
+        return $this->penyaji->halaman($this->template, $request, ['urut' => $urut, 'arah' => $arah] + $data + [
             'daftarUser' => $daftar,
             'aktivitas'  => $aktivitas,
             'semuaAkun'  => $semuaAkun,
