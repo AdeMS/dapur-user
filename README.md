@@ -47,6 +47,11 @@ vendor/bin/dapur-user buat-admin admin@contoh.com --nama="Nama Lengkap"
 [adems/dapur-database](https://github.com/AdeMS/dapur-database)). Pada Dapur AdeMS sebelum 2.10, pakai
 `vendor/bin/dapur-user pasang`, yang hanya memasang tabel modul ini.
 
+### Memperbarui dari 2.15 ke 2.16
+
+Nama tampilan peran "Admin Web" menjadi **Admin Website**. Nilai di database dan kode (`admin_web`) tidak berubah, jadi
+tidak perlu `php dapur pasang`.
+
 ### Memperbarui dari 2.14 ke 2.15
 
 [Gabungkan akun](#gabungkan-akun) kini ikut memindahkan data modul lain. **Sebelum 2.15, berkas, keanggotaan
@@ -193,7 +198,7 @@ menimpa `user::profil-isi` perlu disesuaikan.
 
 ### Memperbarui dari 1.x ke 2.0
 
-Versi 2.0 mengganti peran `admin` dengan **admin super** dan **admin web** (lihat [Peran](#peran)), dan menambah
+Versi 2.0 mengganti peran `admin` dengan **admin super** dan **admin website** (lihat [Peran](#peran)), dan menambah
 tabel `user_pengaturan`. Jalankan dari folder inti:
 
 ```bash
@@ -303,7 +308,7 @@ menjalankan `pasang` pertama kali.
 
 ```bash
 vendor/bin/dapur-user pasang                          # tabel modul user saja; untuk semua modul: php dapur pasang
-vendor/bin/dapur-user buat-admin <email>              # membuat admin super (inti) atau admin web (--website)
+vendor/bin/dapur-user buat-admin <email>              # membuat admin super (inti) atau admin website (--website)
 vendor/bin/dapur-user ganti-sandi <email>             # mengganti kata sandi
 vendor/bin/dapur-user riwayat <email> [--jumlah=20]   # menampilkan riwayat login user
 vendor/bin/dapur-user daftar-akses [<email>]          # user di lingkup ini, atau semua akses satu user
@@ -315,7 +320,7 @@ vendor/bin/dapur-user gabung-akun <tetap> <tutup>     # menggabungkan akun <tutu
 ```
 
 Dengan paket multi-website, tambahkan `--website=<domain>` untuk website tertentu. Lingkup akses yang diberikan
-`buat-admin` adalah `dashboard` di inti (peran admin super), atau nama domain website (peran admin web).
+`buat-admin` adalah `dashboard` di inti (peran admin super), atau nama domain website (peran admin website).
 
 `pasang` membuat tabel yang belum ada, menambahkan kolom baru ke tabel lama (`ALTER TABLE ... ADD COLUMN`), lalu
 menjalankan langkah data yang belum pernah dijalankan, dan melaporkan setiap perubahan. Data yang sudah ada tidak
@@ -582,16 +587,16 @@ Setiap akses ke sebuah lingkup punya peran:
 | Peran | Nilai | Bisa |
 |---|---|---|
 | Admin super | `admin_super` | Admin di dashboard utama, dan otomatis admin di **semua** website tanpa perlu diberi akses satu per satu. Hanya ada di lingkup `dashboard`. |
-| Admin web | `admin_web` | Login, memakai halaman, dan mengelola user di website yang aksesnya diberikan. Hanya ada di lingkup website. |
+| Admin website | `admin_web` | Login, memakai halaman, dan mengelola user di website yang aksesnya diberikan. Hanya ada di lingkup website. |
 | Anggota | `anggota` | Login dan memakai halaman di lingkup itu, tanpa mengelola user. |
 
-Kata sandi admin super dan admin web minimal 12 karakter; anggota minimal 8 karakter.
+Kata sandi admin super dan admin website minimal 12 karakter; anggota minimal 8 karakter.
 
-Peran berlaku per lingkup: satu user bisa menjadi admin web di satu website dan anggota di website lain. Peran
+Peran berlaku per lingkup: satu user bisa menjadi admin website di satu website dan anggota di website lain. Peran
 user yang sedang login tersedia sebagai atribut request `WajibMasukMiddleware::ATRIBUT_PERAN`. Admin super pertama
 dibuat lewat perintah `buat-admin` dari folder inti; user berikutnya bisa ditambahkan dari halaman kelola user.
 
-Nama "admin web" dipilih agar tidak tertukar dengan "admin" sebagai staf administrasi sebuah perusahaan atau
+Nama "admin website" dipilih agar tidak tertukar dengan "admin" sebagai staf administrasi sebuah perusahaan atau
 organisasi.
 
 ## Kelola user
@@ -605,7 +610,7 @@ di dashboard website, dan hanya bisa dibuka admin. Di halaman ini admin bisa:
   - bila email mati atau undangan gagal terkirim, kata sandi sementara ditampilkan **sekali** kepada admin,
     misalnya `k7mq-x3vt-9wcr-hp4n`. Admin menyampaikannya sendiri kepada user, lalu user menggantinya di Profil.
 - **mengirim ulang undangan** kepada user yang belum pernah login, misalnya karena tautannya sudah kedaluwarsa.
-- **mengubah peran**: antara admin super dan anggota di dashboard utama, atau antara admin web dan anggota di
+- **mengubah peran**: antara admin super dan anggota di dashboard utama, atau antara admin website dan anggota di
   website.
 - **mencabut akses** dari lingkup ini. Akun user tidak dihapus, dan aksesnya ke lingkup lain tetap ada.
 - **mengaktifkan atau menonaktifkan akun**, hanya di dashboard utama. Akun nonaktif tidak bisa login di lingkup
@@ -614,19 +619,19 @@ di dashboard website, dan hanya bisa dibuka admin. Di halaman ini admin bisa:
 - melihat **aktivitas terakhir** di lingkup ini, di tab tersendiri (`<alamat dasar>/user?tampil=aktivitas`). Di
   dashboard utama, admin super melihat perubahan di **semua lingkup** (dashboard dan semua website) dengan kolom
   Lingkup, pilihan saringan per lingkup (`&lingkup=<domain>`), dan tombol **Tampilkan lebih banyak** (20 baris setiap
-  kali, paling banyak 480). Di dashboard website, admin web hanya melihat perubahan di website itu.
+  kali, paling banyak 480). Di dashboard website, admin website hanya melihat perubahan di website itu.
 
 Tindakan untuk setiap user ada di menu titik tiga (⋮) di ujung barisnya.
 
 Di dashboard utama, admin super juga bisa mengatur **akses website** tanpa membuka dashboard website itu:
 
-- menu ⋮ **Atur akses website…** membuka popup berisi akses website akun itu (ubah peran Admin Web/Anggota, pilih
+- menu ⋮ **Atur akses website…** membuka popup berisi akses website akun itu (ubah peran Admin Website/Anggota, pilih
   email yang dipakai di website itu, atau cabut akses) dan form **Beri akses website**;
 - form **Tambah user** punya pilihan **Akses ke**: dashboard ini atau salah satu website, sehingga orang baru bisa
-  langsung diundang sebagai admin web suatu website tanpa diberi akses ke dashboard utama.
+  langsung diundang sebagai admin website suatu website tanpa diberi akses ke dashboard utama.
 
 Batasan domain email website itu tetap berlaku: email yang dipakai di website harus sesuai `domain_email` website
-tersebut. Perubahan dicatat di riwayat akun website itu, sehingga admin web di sana ikut melihatnya. Daftar
+tersebut. Perubahan dicatat di riwayat akun website itu, sehingga admin website di sana ikut melihatnya. Daftar
 website diberikan modul yang memasang halaman ini lewat antarmuka `AdeMS\Dapur\User\DaftarWebsite` (argumen
 terakhir `PabrikLayanan::kelolaUser()`); adems/dapur-dashboard memakai website terdaftar di adems/dapur-multiwebsite.
 Tanpa daftar website, akses website hanya diatur dari dashboard website masing-masing.
@@ -638,13 +643,13 @@ dashboard utama (hanya bagi akun yang punya akses ke sana). Dari sana pula akun 
 atau dinonaktifkan, dan email tambahan sebuah akun bisa **dilepas**, misalnya email kantor karyawan yang sudah keluar:
 email itu tidak bisa dipakai login lagi, dan website yang memakainya kembali memakai email utama. Email utama tidak
 bisa dilepas. Akses dimiliki akun, bukan email: semua email akun bisa dipakai login ke website yang aksesnya dimiliki
-akun itu, kecuali di website dengan batasan domain email. Akses ke website tertentu tetap diatur dari dashboard website itu. Admin web tidak punya tampilan
+akun itu, kecuali di website dengan batasan domain email. Akses ke website tertentu tetap diatur dari dashboard website itu. Admin website tidak punya tampilan
 ini, sehingga akun dan email dari website lain tidak terlihat olehnya.
 
 Admin tidak bisa mengubah peran, mencabut akses, atau menonaktifkan dirinya sendiri, dan admin super terakhir
 tidak bisa diturunkan, dicabut, atau dinonaktifkan, agar Dapur tidak terkunci. Hanya user yang punya akses ke
 lingkup ini yang bisa diubah dari halamannya. Di website, admin super ikut terdaftar dengan keterangan "berlaku
-di semua website" dan hanya bisa diubah dari dashboard utama, jadi admin web tidak bisa mengubahnya.
+di semua website" dan hanya bisa diubah dari dashboard utama, jadi admin website tidak bisa mengubahnya.
 
 ## Email
 
