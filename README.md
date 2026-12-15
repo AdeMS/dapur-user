@@ -47,6 +47,14 @@ vendor/bin/dapur-user buat-admin admin@contoh.com --nama="Nama Lengkap"
 [adems/dapur-database](https://github.com/AdeMS/dapur-database)). Pada Dapur AdeMS sebelum 2.10, pakai
 `vendor/bin/dapur-user pasang`, yang hanya memasang tabel modul ini.
 
+### Memperbarui dari 2.14 ke 2.15
+
+[Gabungkan akun](#gabungkan-akun) kini ikut memindahkan data modul lain. **Sebelum 2.15, berkas, keanggotaan
+organisasi, buku Uang, dan sambungan Google milik akun yang ditutup ikut terhapus.** Tidak ada perubahan tabel.
+
+Perbarui semua modul sekaligus (`composer update "adems/*"`). Modul yang belum mendukung penggabungan tidak berbahaya:
+bila akun yang akan ditutup masih punya data di sana, penggabungannya ditolak dan tidak ada yang berubah.
+
 ### Memperbarui dari 2.11 ke 2.12
 
 Tidak ada perubahan tabel. Butuh `adems/dapur-database` ^1.3 dan `adems/dapur-email` ^1.1
@@ -505,6 +513,42 @@ Akun **admin super** (sebagai A maupun B) tidak bisa digabung dari halaman ini; 
 `vendor/bin/dapur-user gabung-akun <email-tetap> <email-tutup>`. Peran admin super tidak pernah turun karena
 penggabungan: bila salah satu akun admin super, akun hasil gabungan tetap admin super di dashboard utama (aturan peran
 yang lebih rendah hanya berlaku untuk peran lainnya). Penggabungan ditolak bila akun B nonaktif.
+
+### Data modul lain
+
+Menghapus akun B ikut menghapus semua baris yang menunjuknya di database. Karena itu setiap modul yang menyimpan data
+milik akun menyediakan sebuah *pemindah*, yaitu kelas yang menerapkan `AdeMS\Dapur\User\Gabung\PemindahAkun`, dan
+mendaftarkannya di `composer.json` paketnya:
+
+```json
+"extra": {
+    "dapur": {
+        "gabung": ["Nama\\Modul\\PemindahModul"]
+    }
+}
+```
+
+```php
+final class PemindahModul implements PemindahAkun
+{
+    public function nama(): string { return 'Modul'; }
+    public function tabel(): array { return ['modul_catatan']; }                  // tanpa awalan
+    public function alasanDitolak(KonteksGabung $k): ?string { return null; }      // atau alasannya
+    public function ringkasan(KonteksGabung $k): array { return []; }              // kalimat untuk konfirmasi
+    public function pindah(KonteksGabung $k): void { $k->ganti('modul_catatan', 'user_id'); }
+}
+```
+
+Pendaftarannya di `composer.json`, bukan di `ConfigProvider`, karena akun berlaku untuk semua website sedangkan modul
+bisa saja hanya aktif di salah satunya.
+
+Yang dijamin:
+
+- `pindah()` berjalan dalam satu transaksi dengan penggabungan akunnya. Perubahan di luar database, misalnya memindah
+  folder, didaftarkan pembatalannya dengan `$k->bilaBatal(...)`;
+- kolom "oleh siapa" (foreign key `ON DELETE SET NULL`) diganti ke akun A secara otomatis, tanpa pemindah;
+- bila masih ada data B di tabel yang tidak punya pemindah, penggabungan **ditolak** dengan menyebut nama tabelnya.
+  Daftar tabelnya dibaca dari foreign key di database, jadi kolom yang menunjuk akun perlu punya foreign key.
 
 Halaman ini sengaja tidak memberi tahu apakah sebuah email terdaftar: dengan kata sandi, email yang tidak ada dijawab
 "email atau kata sandi salah"; dengan tautan, jawabannya selalu "bila email itu akun lain, tautan sudah dikirim".
