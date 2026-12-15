@@ -290,7 +290,7 @@ final class PerintahTest extends TestCase
 
         self::assertSame(0, $kode);
         self::assertTrue(password_verify(self::SANDI, (string) $this->daftar->cariId($id)?->kataSandi));
-        self::assertStringContainsString("akses admin web ke 'blog.contoh.com' ditambahkan", $this->keluaran);
+        self::assertStringContainsString("akses admin website ke 'blog.contoh.com' ditambahkan", $this->keluaran);
         self::assertSame('admin_web', $this->daftar->peran($id, 'blog.contoh.com'));
         self::assertStringContainsString('Kata sandi tidak diubah.', $this->keluaran);
     }
@@ -406,7 +406,7 @@ final class PerintahTest extends TestCase
         $this->daftar->tambahAkses($id, 'dashboard');
 
         self::assertSame(0, $this->jalankan($this->perintah(), ['daftar-akses', 'admin@contoh.com']));
-        self::assertMatchesRegularExpression('/dashboard\s+Admin Super\R.*toko\.contoh\.com\s+Admin Web/s', $this->keluaran);
+        self::assertMatchesRegularExpression('/dashboard\s+Admin Super\R.*toko\.contoh\.com\s+Admin Website/s', $this->keluaran);
         self::assertStringContainsString('juga admin di semua website', $this->keluaran);
 
         self::assertSame(1, $this->jalankan($this->perintah(), ['daftar-akses', 'tidak@contoh.com']));
