@@ -430,7 +430,7 @@ final class GabungAkunTest extends TestCase
         $kode = $perintah(null)->jalankan(['gabung-akun', 'super@contoh.com', 'ade@kantor.com', '--ya']);
         $keluaran = (string) ob_get_clean();
         self::assertSame(0, $kode, $keluaran);
-        self::assertStringContainsString("akses 'kantor.test': Admin Web", $keluaran);
+        self::assertStringContainsString("akses 'kantor.test': Admin Website", $keluaran);
         self::assertNull($this->daftar->cariId($this->b));
         self::assertSame($this->super, $this->daftar->cariEmail('ade@kantor.com')?->id);
 
