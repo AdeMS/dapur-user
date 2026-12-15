@@ -55,7 +55,7 @@ final class UserSkema implements SkemaModul
     public function langkah(KonteksSkema $k): array
     {
         return [
-            // 2.0: peran 'admin' dari versi 1.x menjadi admin super (dashboard utama) atau admin web (website).
+            // 2.0: peran 'admin' dari versi 1.x menjadi admin super (dashboard utama) atau admin website (website).
             '2.0-peran-admin' => static function (KonteksSkema $k): ?string {
                 $diubah = (new DaftarUser($k->db, new NamaTabel($k->awalan)))->perbaruiPeranLama();
 
