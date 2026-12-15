@@ -21,6 +21,9 @@ use Laminas\Db\ResultSet\ResultSetInterface;
  *
  * Setiap akses (user_akses) bisa menunjuk satu email lewat email_id: email yang dipakai di lingkup itu, yang
  * dilihat rekan di website tersebut. Kosong berarti email utama.
+ *
+ * Admin super berlaku di semua website tanpa baris akses per website. Pilihan emailnya untuk sebuah website
+ * disimpan di pengaturan akun (user_pengaturan, kunci "user.email.<lingkup>"), bukan di baris akses.
  */
 final class EmailUser
 {
@@ -29,6 +32,10 @@ final class EmailUser
     private readonly string $tEmail;
     private readonly string $tUser;
     private readonly string $tAkses;
+    private readonly string $tAtur;
+
+    /** Awalan kunci pengaturan akun untuk email pilihan di lingkup tanpa baris akses (admin super). */
+    private const KUNCI_LINGKUP = 'user.email.';
 
     private ?bool $tersedia = null;
 
@@ -40,6 +47,7 @@ final class EmailUser
         $this->tEmail = $platform->quoteIdentifier($tabel->email());
         $this->tUser  = $platform->quoteIdentifier($tabel->user());
         $this->tAkses = $platform->quoteIdentifier($tabel->akses());
+        $this->tAtur  = $platform->quoteIdentifier($tabel->pengaturan());
     }
 
     /** Apakah tabel email dan kolom email_id sudah dibuat oleh perintah pasang. */
@@ -143,6 +151,14 @@ final class EmailUser
         }
 
         $this->db->query("UPDATE {$this->tAkses} SET email_id = NULL WHERE user_id = ? AND email_id = ?", [$userId, $emailId]);
+        try {
+            $this->db->query(
+                "DELETE FROM {$this->tAtur} WHERE user_id = ? AND kunci LIKE ? AND nilai = ?",
+                [$userId, self::KUNCI_LINGKUP . '%', (string) $emailId],
+            );
+        } catch (\Throwable) {
+            // Tabel pengaturan belum dibuat: tidak ada pilihan yang perlu dibuang.
+        }
         $this->db->query("DELETE FROM {$this->tEmail} WHERE id = ? AND user_id = ?", [$emailId, $userId]);
 
         return $email;
@@ -162,26 +178,33 @@ final class EmailUser
     /** Email yang dipakai user di satu lingkup: email pilihannya untuk lingkup itu, atau email utama. */
     public function emailLingkup(int $userId, string $lingkup): string
     {
-        $baris = $this->baris(
-            "SELECT e.email FROM {$this->tAkses} a JOIN {$this->tEmail} e ON e.id = a.email_id AND e.user_id = a.user_id"
-            . " WHERE a.user_id = ? AND a.lingkup = ?",
-            [$userId, $lingkup],
-        );
+        $id = $this->emailIdLingkup($userId, $lingkup);
 
-        return $baris === [] ? $this->emailUtama($userId) : (string) $baris[0]['email'];
+        return ($id === null ? null : $this->milik($userId, $id)) ?? $this->emailUtama($userId);
     }
 
     /** Id email pilihan user untuk satu lingkup, atau null (email utama). */
     public function emailIdLingkup(int $userId, string $lingkup): ?int
     {
         $baris = $this->baris("SELECT email_id FROM {$this->tAkses} WHERE user_id = ? AND lingkup = ?", [$userId, $lingkup]);
+        if ($baris !== []) {
+            return $baris[0]['email_id'] === null ? null : (int) $baris[0]['email_id'];
+        }
 
-        return $baris === [] || $baris[0]['email_id'] === null ? null : (int) $baris[0]['email_id'];
+        // Tanpa baris akses (admin super di sebuah website): pilihan tersimpan di pengaturan akun.
+        try {
+            $atur = $this->baris("SELECT nilai FROM {$this->tAtur} WHERE user_id = ? AND kunci = ?", [$userId, self::kunciLingkup($lingkup)]);
+        } catch (\Throwable) {
+            return null;
+        }
+        $id = $atur === [] ? 0 : (int) $atur[0]['nilai'];
+
+        return $id > 0 && $this->milik($userId, $id) !== null ? $id : null;
     }
 
     /**
-     * Memilih email yang dipakai di satu lingkup; null kembali ke email utama. Hanya berlaku bila user punya akses
-     * tersendiri ke lingkup itu.
+     * Memilih email yang dipakai di satu lingkup; null kembali ke email utama. Disimpan di baris akses user ke lingkup
+     * itu; bila ia tidak punya baris akses (admin super di sebuah website), disimpan di pengaturan akunnya.
      *
      * @return bool false bila email itu bukan milik akun ini
      */
@@ -191,9 +214,24 @@ final class EmailUser
             return false;
         }
 
-        $this->db->query("UPDATE {$this->tAkses} SET email_id = ? WHERE user_id = ? AND lingkup = ?", [$emailId, $userId, $lingkup]);
+        if ($this->baris("SELECT 1 AS ada FROM {$this->tAkses} WHERE user_id = ? AND lingkup = ?", [$userId, $lingkup]) !== []) {
+            $this->db->query("UPDATE {$this->tAkses} SET email_id = ? WHERE user_id = ? AND lingkup = ?", [$emailId, $userId, $lingkup]);
+
+            return true;
+        }
+
+        $kunci = self::kunciLingkup($lingkup);
+        $this->db->query("DELETE FROM {$this->tAtur} WHERE user_id = ? AND kunci = ?", [$userId, $kunci]);
+        if ($emailId !== null) {
+            $this->db->query("INSERT INTO {$this->tAtur} (user_id, kunci, nilai) VALUES (?, ?, ?)", [$userId, $kunci, (string) $emailId]);
+        }
 
         return true;
+    }
+
+    private static function kunciLingkup(string $lingkup): string
+    {
+        return substr(self::KUNCI_LINGKUP . $lingkup, 0, 190);
     }
 
     /** Email baris ini bila milik akun tersebut. */
