@@ -9,7 +9,7 @@ use AdeMS\Dapur\User\Perintah;
 use Laminas\Db\Adapter\Adapter;
 use PHPUnit\Framework\TestCase;
 
-/** Peran admin super, admin web, dan anggota, termasuk data peran dari versi 1.x. */
+/** Peran admin super, admin website, dan anggota, termasuk data peran dari versi 1.x. */
 final class PeranTest extends TestCase
 {
     private Adapter $db;
@@ -96,7 +96,7 @@ final class PeranTest extends TestCase
     public function testLabel(): void
     {
         self::assertSame('Admin Super', DaftarUser::label('admin_super'));
-        self::assertSame('Admin Web', DaftarUser::label('admin_web'));
+        self::assertSame('Admin Website', DaftarUser::label('admin_web'));
         self::assertSame('Anggota', DaftarUser::label('anggota'));
         self::assertTrue(DaftarUser::peranAdmin('admin'));
         self::assertFalse(DaftarUser::peranAdmin('anggota'));
