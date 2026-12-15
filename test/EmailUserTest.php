@@ -145,4 +145,34 @@ final class EmailUserTest extends TestCase
         // Riwayat milik user sendiri tetap memakai email utama.
         self::assertSame('ade@pribadi.com', $riwayat->untukUser($budi)[0]['pelaku']);
     }
+
+    public function testAdminSuperMemilihEmailTanpaBarisAkses(): void
+    {
+        // Admin super berlaku di semua website tanpa baris akses per website.
+        $this->daftar->tambahAkses($this->ade, 'dashboard', DaftarUser::PERAN_ADMIN_SUPER);
+        $kantor = $this->email->tambah($this->ade, 'ade@kantor.co.id');
+        self::assertFalse($this->daftar->punyaAkses($this->ade, 'kabel.test'));
+
+        self::assertSame('ade@pribadi.com', $this->email->emailLingkup($this->ade, 'kabel.test'));
+        self::assertTrue($this->email->aturEmailLingkup($this->ade, 'kabel.test', $kantor));
+        self::assertSame('ade@kantor.co.id', $this->email->emailLingkup($this->ade, 'kabel.test'));
+        self::assertSame($kantor, $this->email->emailIdLingkup($this->ade, 'kabel.test'));
+        self::assertSame('ade@pribadi.com', $this->email->emailLingkup($this->ade, 'uang.test'), 'Website lain tidak ikut.');
+        self::assertSame('ade@pribadi.com', $this->email->emailLingkup($this->ade, 'dashboard'));
+        self::assertFalse($this->daftar->punyaAkses($this->ade, 'kabel.test'), 'Tidak membuat baris akses.');
+
+        // Kembali ke email utama.
+        self::assertTrue($this->email->aturEmailLingkup($this->ade, 'kabel.test', null));
+        self::assertNull($this->email->emailIdLingkup($this->ade, 'kabel.test'));
+
+        // Email yang dihapus dari akun tidak lagi dipakai.
+        $this->email->aturEmailLingkup($this->ade, 'kabel.test', $kantor);
+        self::assertSame('ade@kantor.co.id', $this->email->hapus($this->ade, $kantor));
+        self::assertSame('ade@pribadi.com', $this->email->emailLingkup($this->ade, 'kabel.test'));
+        self::assertNull($this->email->emailIdLingkup($this->ade, 'kabel.test'));
+
+        // Email milik akun lain ditolak.
+        $budi = $this->daftar->buat('budi@pribadi.com', 'Budi', self::SANDI);
+        self::assertFalse($this->email->aturEmailLingkup($this->ade, 'kabel.test', (int) $this->email->id($budi, 'budi@pribadi.com')));
+    }
 }
