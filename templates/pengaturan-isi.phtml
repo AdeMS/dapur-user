@@ -317,42 +317,58 @@ $pilihWebsite = $this->bisaPilihEmailWebsite ?? false;
                     <ul class="list-group mb-2" aria-labelledby="pengaturan-label-email">
 <?php foreach ($daftarEmail as $i => $e) : ?>
 <?php $sembunyi = $i >= $emailTampil && ! $e['utama'] && $e['id'] !== $emailWebsiteId ?>
-                        <li class="list-group-item d-flex flex-wrap align-items-center gap-2<?= $sembunyi ? ' collapse user-email-lain' : '' ?>">
-                            <span class="me-auto text-break"><?= $this->escapeHtml($e['email']) ?></span>
-                            <?php /* Lencana dan tombol satu kelompok: bila tidak muat di samping email, turun bersama dan rata kanan. */ ?>
-                            <div class="d-flex flex-nowrap align-items-center gap-2 ms-auto">
+                        <li class="list-group-item d-flex align-items-center gap-2<?= $sembunyi ? ' collapse user-email-lain' : '' ?>">
+                            <?php /* Satu baris per email: alamat (dipotong bila panjang), lencana, lalu satu menu tindakan. */ ?>
+                            <span class="text-truncate" style="min-width: 0" title="<?= $this->escapeHtmlAttr($e['email']) ?>"><?= $this->escapeHtml($e['email']) ?></span>
 <?php if ($e['utama']) : ?>
-                            <span class="badge text-bg-success">Utama</span>
+                            <span class="badge text-bg-success flex-shrink-0">Utama</span>
 <?php endif ?>
 <?php if ($pilihWebsite && $e['id'] === $emailWebsiteId) : ?>
-                            <span class="badge text-bg-info" title="Email yang dilihat rekan di website ini dan dipakai untuk email dari website ini">Website ini</span>
+                            <span class="badge text-bg-info flex-shrink-0" title="Email yang dilihat rekan di website ini dan dipakai untuk email dari website ini">Website ini</span>
 <?php endif ?>
-<?php if ($pilihWebsite && $e['id'] !== $emailWebsiteId && ($e['bisaDipilih'] ?? true)) : ?>
-                            <form method="post" action="<?= $aksi ?>">
-                                <?= $csrf ?>
-                                <input type="hidden" name="aksi" value="email_website">
-                                <input type="hidden" name="email" value="<?= $this->escapeHtmlAttr($e['email']) ?>">
-                                <button type="submit" class="btn btn-sm btn-outline-info" title="Pakai di website ini" aria-label="Pakai <?= $this->escapeHtmlAttr($e['email']) ?> di website ini"><i class="bi bi-globe2" aria-hidden="true"></i><span class="d-none d-md-inline ms-1">Pakai di website ini</span></button>
-                            </form>
+<?php
+$bisaWebsite = $pilihWebsite && $e['id'] !== $emailWebsiteId && ($e['bisaDipilih'] ?? true);
+$bisaUbah    = $e['utama'] && $bisaEmail;
+?>
+<?php if ($bisaWebsite || $bisaUbah || ! $e['utama']) : ?>
+                            <div class="dropdown ms-auto flex-shrink-0">
+                                <button type="button" class="btn btn-sm btn-outline-secondary border-0" data-bs-toggle="dropdown" data-bs-strategy="fixed" aria-expanded="false" aria-label="Tindakan untuk <?= $this->escapeHtmlAttr($e['email']) ?>"><i class="bi bi-three-dots-vertical" aria-hidden="true"></i></button>
+                                <ul class="dropdown-menu dropdown-menu-end">
+<?php if ($bisaWebsite) : ?>
+                                    <li>
+                                        <form method="post" action="<?= $aksi ?>">
+                                            <?= $csrf ?>
+                                            <input type="hidden" name="aksi" value="email_website">
+                                            <input type="hidden" name="email" value="<?= $this->escapeHtmlAttr($e['email']) ?>">
+                                            <button type="submit" class="dropdown-item"><i class="bi bi-globe2 me-2" aria-hidden="true"></i>Pakai di website ini</button>
+                                        </form>
+                                    </li>
 <?php endif ?>
-<?php if ($e['utama'] && $bisaEmail) : ?>
-                            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#pengaturan-popup-email" title="Ubah email utama" aria-label="Ubah email utama"><i class="bi bi-pencil" aria-hidden="true"></i><span class="d-none d-md-inline ms-1">Ubah</span></button>
+<?php if ($bisaUbah) : ?>
+                                    <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#pengaturan-popup-email"><i class="bi bi-pencil me-2" aria-hidden="true"></i>Ubah email utama</button></li>
 <?php endif ?>
 <?php if (! $e['utama']) : ?>
-                            <form method="post" action="<?= $aksi ?>">
-                                <?= $csrf ?>
-                                <input type="hidden" name="aksi" value="utama_email">
-                                <input type="hidden" name="email" value="<?= $this->escapeHtmlAttr($e['email']) ?>">
-                                <button type="submit" class="btn btn-sm btn-outline-secondary" title="Jadikan utama" aria-label="Jadikan <?= $this->escapeHtmlAttr($e['email']) ?> email utama"><i class="bi bi-star" aria-hidden="true"></i><span class="d-none d-md-inline ms-1">Jadikan utama</span></button>
-                            </form>
-                            <form method="post" action="<?= $aksi ?>" onsubmit="return confirm(<?= $this->escapeHtmlAttr(json_encode('Hapus ' . $e['email'] . ' dari akun Anda?')) ?>)">
-                                <?= $csrf ?>
-                                <input type="hidden" name="aksi" value="hapus_email">
-                                <input type="hidden" name="email" value="<?= $this->escapeHtmlAttr($e['email']) ?>">
-                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Hapus" aria-label="Hapus <?= $this->escapeHtmlAttr($e['email']) ?>"><i class="bi bi-trash" aria-hidden="true"></i><span class="d-none d-md-inline ms-1">Hapus</span></button>
-                            </form>
+                                    <li>
+                                        <form method="post" action="<?= $aksi ?>">
+                                            <?= $csrf ?>
+                                            <input type="hidden" name="aksi" value="utama_email">
+                                            <input type="hidden" name="email" value="<?= $this->escapeHtmlAttr($e['email']) ?>">
+                                            <button type="submit" class="dropdown-item"><i class="bi bi-star me-2" aria-hidden="true"></i>Jadikan utama</button>
+                                        </form>
+                                    </li>
+                                    <li><hr class="dropdown-divider"></li>
+                                    <li>
+                                        <form method="post" action="<?= $aksi ?>" onsubmit="return confirm(<?= $this->escapeHtmlAttr(json_encode('Hapus ' . $e['email'] . ' dari akun Anda?')) ?>)">
+                                            <?= $csrf ?>
+                                            <input type="hidden" name="aksi" value="hapus_email">
+                                            <input type="hidden" name="email" value="<?= $this->escapeHtmlAttr($e['email']) ?>">
+                                            <button type="submit" class="dropdown-item text-danger"><i class="bi bi-trash me-2" aria-hidden="true"></i>Hapus</button>
+                                        </form>
+                                    </li>
 <?php endif ?>
+                                </ul>
                             </div>
+<?php endif ?>
                         </li>
 <?php endforeach ?>
                     </ul>
