@@ -31,7 +31,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 /**
  * Halaman kelola user untuk admin satu lingkup: menambah user atau memberi akses, mengubah peran, mencabut
  * akses, serta (hanya bila diizinkan) mengaktifkan dan menonaktifkan akun. Dipasang di belakang
- * WajibMasukMiddleware; user yang bukan admin super atau admin web mendapat 403.
+ * WajibMasukMiddleware; user yang bukan admin super atau admin website mendapat 403.
  *
  * Aktif dan nonaktif berlaku untuk akun di semua lingkup, jadi hanya diizinkan di dashboard utama. Admin
  * tidak bisa mengubah peran, mencabut akses, atau menonaktifkan dirinya sendiri, dan admin super terakhir
@@ -53,7 +53,7 @@ final class KelolaUserHandler implements RequestHandlerInterface
      */
     public const URUT = ['nama' => 'naik', 'peran' => 'naik', 'status' => 'naik', 'login' => 'turun'];
 
-    /** Urutan peran untuk kolom Peran/Akses: admin super, admin web, anggota, lalu tanpa akses di sini. */
+    /** Urutan peran untuk kolom Peran/Akses: admin super, admin website, anggota, lalu tanpa akses di sini. */
     private const PERINGKAT_PERAN = [DaftarUser::PERAN_ADMIN_SUPER => 0, DaftarUser::PERAN_ADMIN_WEB => 1, DaftarUser::PERAN_ANGGOTA => 2];
 
     public const TEMPLATE = 'user::kelola-user';
@@ -535,7 +535,7 @@ final class KelolaUserHandler implements RequestHandlerInterface
     }
 
     /**
-     * Daftar user diurutkan menurut kolom tabel: nama tampil, peran (admin super, admin web, anggota; di Semua akun
+     * Daftar user diurutkan menurut kolom tabel: nama tampil, peran (admin super, admin website, anggota; di Semua akun
      * lalu jumlah akses), status (aktif dulu), atau login terakhir (yang belum pernah login dianggap paling lama).
      * Nilai yang sama diurutkan menurut nama. $turun membalik urutan kolom itu.
      *
