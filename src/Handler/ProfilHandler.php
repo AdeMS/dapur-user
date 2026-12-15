@@ -1108,7 +1108,8 @@ final class ProfilHandler implements RequestHandlerInterface
     {
         $email   = $this->daftar->email();
         $lingkup = $this->pintu->lingkup;
-        if (! $email->tersedia() || ! $this->daftar->punyaAkses($user->id, $lingkup)) {
+        $adminSuper = $this->daftar->peran($user->id, $lingkup) === DaftarUser::PERAN_ADMIN_SUPER;
+        if (! $email->tersedia() || (! $adminSuper && ! $this->daftar->punyaAkses($user->id, $lingkup))) {
             return $this->galat($request, $user, 'email_saya', 'Email untuk website ini tidak bisa dipilih.', 422);
         }
 
@@ -1118,7 +1119,6 @@ final class ProfilHandler implements RequestHandlerInterface
             return $this->galat($request, $user, 'email_saya', 'Email tidak ditemukan di akun Anda.', 404);
         }
 
-        $adminSuper = $this->daftar->peran($user->id, $lingkup) === DaftarUser::PERAN_ADMIN_SUPER;
         if (! $this->domain->cocok($dipilih) && ! $adminSuper) {
             return $this->galat($request, $user, 'email_saya', 'Website ini hanya menerima email ' . $this->domain->teks() . '.', 422);
         }
@@ -1327,7 +1327,7 @@ final class ProfilHandler implements RequestHandlerInterface
         return [
             'daftarEmail'           => $daftar,
             'emailWebsiteId'        => $email->emailIdLingkup($user->id, $lingkup),
-            'bisaPilihEmailWebsite' => $this->daftar->punyaAkses($user->id, $lingkup) && count($daftar) > 1,
+            'bisaPilihEmailWebsite' => ($adminSuper || $this->daftar->punyaAkses($user->id, $lingkup)) && count($daftar) > 1,
             'domainEmail'           => $this->domain->teks(),
         ];
     }
