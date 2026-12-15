@@ -63,7 +63,11 @@ try {
     $db        = $container->get(Adapter::class);
     $atur      = new Pengaturan(Pengaturan::configUser($container->get('config')));
     $riwayat   = new RiwayatMasuk($db, $atur->tabel, $atur->riwayatHari);
-    $perintah  = new Perintah($db, new DaftarUser($db, $atur->tabel), $bacaSandi(...), Konteks::lingkup(), $tanya, $atur->tabel, $riwayat, $atur->zonaWaktu, new RiwayatAkun($db, $atur->tabel), new GabungAkun($db, new DaftarUser($db, $atur->tabel), $atur->tabel, new FotoUser($atur->folderFoto)));
+    // Layanan dari container memakai penyimpan foto modul lain (mis. dapur-berkas) bila ada.
+    $gabung    = $container->has(GabungAkun::class)
+        ? $container->get(GabungAkun::class)
+        : new GabungAkun($db, new DaftarUser($db, $atur->tabel), $atur->tabel, new FotoUser($atur->folderFoto), $container->get('config'));
+    $perintah  = new Perintah($db, new DaftarUser($db, $atur->tabel), $bacaSandi(...), Konteks::lingkup(), $tanya, $atur->tabel, $riwayat, $atur->zonaWaktu, new RiwayatAkun($db, $atur->tabel), $gabung);
 
     exit($perintah->jalankan($argumen));
 } catch (Throwable $e) {
