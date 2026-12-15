@@ -14,11 +14,11 @@ use Laminas\Db\ResultSet\ResultSetInterface;
  * Peran:
  * - admin super: akses ke lingkup utama ('dashboard'), dan otomatis admin di SEMUA website tanpa perlu diberi
  *   akses satu per satu;
- * - admin web: admin di website yang aksesnya diberikan;
+ * - admin website: admin di website yang aksesnya diberikan;
  * - anggota: bisa login dan memakai halaman di lingkupnya, tetapi tidak bisa mengelola user.
  *
  * Versi 1.x memakai satu peran 'admin'. Nilai lama itu tetap dibaca sebagai admin super (di lingkup utama) atau
- * admin web (di website), sampai perintah pasang mengubahnya di database.
+ * admin website (di website), sampai perintah pasang mengubahnya di database.
  */
 final class DaftarUser
 {
@@ -38,7 +38,7 @@ final class DaftarUser
     /** Label peran untuk tampilan. */
     private const LABEL = [
         self::PERAN_ADMIN_SUPER => 'Admin Super',
-        self::PERAN_ADMIN_WEB   => 'Admin Web',
+        self::PERAN_ADMIN_WEB   => 'Admin Website',
         self::PERAN_ANGGOTA     => 'Anggota',
     ];
 
@@ -275,7 +275,7 @@ final class DaftarUser
     }
 
     /**
-     * Memberi akses; tanpa peran, user menjadi admin sesuai lingkupnya (admin super atau admin web). Dengan $email,
+     * Memberi akses; tanpa peran, user menjadi admin sesuai lingkupnya (admin super atau admin website). Dengan $email,
      * email itu (milik akun ini) menjadi email yang dipakai di lingkup tersebut.
      */
     public function tambahAkses(int $id, string $lingkup, ?string $peran = null, ?string $email = null): void
@@ -343,7 +343,7 @@ final class DaftarUser
     }
 
     /**
-     * Mengubah peran 'admin' dari versi 1.x: di lingkup utama menjadi admin super, di website menjadi admin web.
+     * Mengubah peran 'admin' dari versi 1.x: di lingkup utama menjadi admin super, di website menjadi admin website.
      * Dijalankan oleh perintah pasang; aman diulang.
      *
      * @return int jumlah akses yang diubah
@@ -378,7 +378,7 @@ final class DaftarUser
         return in_array($peran, [self::PERAN_ADMIN_SUPER, self::PERAN_ADMIN_WEB, self::PERAN_LAMA_ADMIN], true);
     }
 
-    /** Peran admin yang dipakai untuk lingkup ini: admin super di lingkup utama, admin web di website. */
+    /** Peran admin yang dipakai untuk lingkup ini: admin super di lingkup utama, admin website di website. */
     public static function peranAdminUntuk(string $lingkup): string
     {
         return $lingkup === Konteks::LINGKUP_UTAMA ? self::PERAN_ADMIN_SUPER : self::PERAN_ADMIN_WEB;
