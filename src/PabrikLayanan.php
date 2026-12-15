@@ -51,6 +51,7 @@ final class PabrikLayanan
                 $c->get(DaftarUser::class),
                 self::tabel($c),
                 self::penyimpanFoto($c),
+                is_array($config = $c->has('config') ? $c->get('config') : []) ? $config : [],
             ),
             SuratUser::class => new SuratUser(
                 $c->get(PengirimEmail::class),
