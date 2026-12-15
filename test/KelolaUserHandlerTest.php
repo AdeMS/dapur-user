@@ -244,9 +244,9 @@ final class KelolaUserHandlerTest extends TestCase
         self::assertTrue($baris['otomatis']);
         self::assertFalse($baris['bisaUbahPeran']);
         self::assertFalse($baris['bisaCabut']);
-        self::assertSame(['admin_web' => 'Admin Web', 'anggota' => 'Anggota'], $this->renderer->data['peranTersedia']);
+        self::assertSame(['admin_web' => 'Admin Website', 'anggota' => 'Anggota'], $this->renderer->data['peranTersedia']);
 
-        // Admin web tidak bisa mengubah atau mencabut admin super lewat ID.
+        // Admin website tidak bisa mengubah atau mencabut admin super lewat ID.
         self::assertSame(404, $this->post(['aksi' => 'peran', 'user' => $this->kode($super), 'peran' => 'anggota'])->getStatusCode());
         self::assertSame(404, $this->post(['aksi' => 'cabut', 'user' => $this->kode($super)])->getStatusCode());
         self::assertSame(422, $this->post(['aksi' => 'tambah', 'email' => 'super@contoh.com', 'nama' => '', 'peran' => 'anggota'])->getStatusCode());
@@ -281,7 +281,7 @@ final class KelolaUserHandlerTest extends TestCase
         $this->post(['aksi' => 'peran', 'user' => $this->kode($kedua), 'peran' => 'anggota'], true, sebagai: $super);
         self::assertFalse($this->daftar->adalahAdminSuper($kedua));
 
-        // Admin web tidak bisa dipilih di dashboard utama.
+        // Admin website tidak bisa dipilih di dashboard utama.
         self::assertSame(422, $this->post(['aksi' => 'peran', 'user' => $this->kode($kedua), 'peran' => 'admin_web'], true, sebagai: $super)->getStatusCode());
     }
 
@@ -302,7 +302,7 @@ final class KelolaUserHandlerTest extends TestCase
         self::assertSame('budi@contoh.com', $a['sasaran']);
         self::assertSame('Perangkat lain', $a['perangkatRingkas']);
         self::assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/', $a['waktuSetempat']);
-        self::assertStringContainsString('Peran budi@contoh.com sekarang admin web.', (string) $this->renderer->data['pesan']);
+        self::assertStringContainsString('Peran budi@contoh.com sekarang admin website.', (string) $this->renderer->data['pesan']);
     }
 
     public function testTabelRiwayatAkunBelumDibuatMemberiPesanJelas(): void
@@ -326,7 +326,7 @@ final class KelolaUserHandlerTest extends TestCase
 
         self::assertSame('aktivitas', $tab('aktivitas'));
         self::assertSame('akses', $tab('semua'), 'Tab Semua Akun sudah digabung ke Daftar User.');
-        self::assertNull($this->renderer->data['semuaAkun'], 'Admin web tidak melihat semua akun.');
+        self::assertNull($this->renderer->data['semuaAkun'], 'Admin website tidak melihat semua akun.');
         self::assertSame('akses', $tab('lain'));
     }
 
@@ -548,7 +548,7 @@ final class KelolaUserHandlerTest extends TestCase
 
     public function testAksesWebsiteHanyaUntukAdminSuperDiDashboardUtama(): void
     {
-        // Admin web di website (tanpa daftar website) tidak bisa memakai aksi ini.
+        // Admin website di website (tanpa daftar website) tidak bisa memakai aksi ini.
         $hasil = $this->post(['aksi' => 'akses_website', 'user' => $this->kode($this->budi), 'website' => 'lain.com', 'peran' => 'anggota']);
         self::assertSame(403, $hasil->getStatusCode());
         self::assertSame([], $this->renderer->data['websiteTersedia']);
