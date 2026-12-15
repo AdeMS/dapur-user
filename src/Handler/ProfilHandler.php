@@ -413,8 +413,9 @@ final class ProfilHandler implements RequestHandlerInterface
             }
 
             assert($this->token !== null && $this->surat !== null);
-            // Jawaban selalu sama, agar halaman ini tidak bisa dipakai menebak email yang terdaftar.
-            if ($b !== null && $this->gabung->alasanDitolak($user, $b, true) === null) {
+            // Jawaban selalu sama, agar halaman ini tidak bisa dipakai menebak email yang terdaftar. Data modul yang
+            // menghalangi penggabungan baru disebut di halaman tautan, sesudah pemohon terbukti memiliki email itu.
+            if ($b !== null && $this->gabung->alasanDitolak($user, $b, true, false) === null) {
                 $token = $this->token->buat($user->id, TokenUser::GABUNG_AKUN, $b->id . '|' . $emailB);
                 try {
                     $this->surat->kirimKonfirmasiGabung(
