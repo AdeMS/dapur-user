@@ -176,7 +176,7 @@ final class VerifikasiEmailHandler implements RequestHandlerInterface
             'selesai'          => false,
             'tidakBisa'        => false,
             'namaAkun'         => '',
-            'ringkasan'        => ['email' => [], 'akses' => []],
+            'ringkasan'        => ['email' => [], 'akses' => [], 'modul' => []],
             'alamatMasuk'      => $this->pintu->alamatMasuk(),
             'alamatVerifikasi' => $this->pintu->alamatVerifikasiEmail(),
         ], $status);
