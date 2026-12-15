@@ -535,7 +535,7 @@ final class Perintah
             Pemakaian: dapur-user <perintah>
 
               pasang                          Membuat tabel dan kolom yang belum ada, memperbarui data lama (aman diulang)
-              buat-admin <email> [--nama=..]  Membuat admin super (di inti) atau admin web (dengan --website),
+              buat-admin <email> [--nama=..]  Membuat admin super (di inti) atau admin website (dengan --website),
                                               atau menjadikan user yang sudah ada admin di lingkup ini
               ganti-sandi <email>             Mengganti kata sandi user
               riwayat <email> [--jumlah=20]   Menampilkan riwayat login user
