@@ -12,7 +12,7 @@
  * @var bool $selesai            (gabung) akun sudah digabungkan
  * @var bool $tidakBisa          (gabung) akun tidak bisa digabungkan; alasannya di $galat
  * @var string $namaAkun         (gabung) nama akun yang dipertahankan
- * @var array{email: list<string>, akses: list<array{lingkup: string, peranB: string, peranA: ?string, peranAkhir: string}>} $ringkasan
+ * @var array{email: list<string>, akses: list<array{lingkup: string, peranB: string, peranA: ?string, peranAkhir: string}>, modul?: list<string>} $ringkasan
  * @var string $alamatVerifikasi
  * @var string $alamatMasuk
  * @var string $tokenCsrf
@@ -47,6 +47,9 @@ $this->headTitle($judul);
                         <li>Email <?= $this->escapeHtml(implode(', ', $this->ringkasan['email'] ?: [$this->emailBaru])) ?> menjadi email tambahan akun itu dan tetap bisa dipakai untuk masuk, dengan kata sandi akun itu.</li>
 <?php foreach ($this->ringkasan['akses'] as $x) : ?>
                         <li>Akses ke <code><?= $this->escapeHtml($x['lingkup']) ?></code>: <?= $this->escapeHtml($label($x['peranAkhir'])) ?><?php if ($x['peranA'] !== null && $x['peranA'] !== $x['peranB'] && $x['peranAkhir'] !== AdeMS\Dapur\User\DaftarUser::PERAN_ADMIN_SUPER) : ?> <span class="text-body-secondary">(peran lebih rendah dipakai)</span><?php endif ?></li>
+<?php endforeach ?>
+<?php foreach ($this->ringkasan['modul'] ?? [] as $x) : ?>
+                        <li><?= $this->escapeHtml($x) ?></li>
 <?php endforeach ?>
                         <li>Nama, kata sandi, dan foto akun tetap milik akun <?= $this->escapeHtml($this->emailLama) ?>.</li>
                     </ul>
