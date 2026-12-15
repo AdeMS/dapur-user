@@ -161,7 +161,7 @@ $tampil    = ($this->tampil ?? 'akses') === 'aktivitas' ? 'aktivitas' : 'akses';
 $tabs      = ['akses' => 'Daftar User', 'aktivitas' => 'Aktivitas Terakhir'];
 $baris     = $utama ? $semuaAkun : $this->daftarUser;
 $websiteTersedia = $this->websiteTersedia ?? [];
-$peranWebsite    = $this->peranWebsite ?? ['admin_web' => 'Admin Web', 'anggota' => 'Anggota'];
+$peranWebsite    = $this->peranWebsite ?? ['admin_web' => 'Admin Website', 'anggota' => 'Anggota'];
 // Petunjuk batasan domain email website di daftar pilihan, misalnya " (hanya @kantor.co.id)".
 $petunjukDomain = static fn (array $w): string => ! $w['terbaca']
     ? ' (pengaturan tidak terbaca)'
@@ -406,7 +406,7 @@ $menuTindakan = function (array $u) use ($aksi, $csrf, $utama): string {
             </form>
 <?php if ($adaWebsite) : ?>
             <script>
-                // Peran yang bisa dipilih mengikuti tujuan: admin super hanya untuk dashboard ini, admin web hanya
+                // Peran yang bisa dipilih mengikuti tujuan: admin super hanya untuk dashboard ini, admin website hanya
                 // untuk website. Peran lain tetap terlihat tetapi tidak bisa dipilih. Server tetap memeriksa ulang.
                 (() => {
                     const lingkup = document.getElementById('kelola-lingkup');
