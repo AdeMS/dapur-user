@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace AdeMS\Dapur\User;
 
+use AdeMS\Dapur\User\Gabung\DaftarPemindah;
+use AdeMS\Dapur\User\Gabung\KonteksGabung;
+use AdeMS\Dapur\User\Gabung\PemindahAkun;
+use AdeMS\Dapur\User\Gabung\RelasiUser;
 use Laminas\Db\Adapter\Adapter;
 use Laminas\Db\ResultSet\ResultSetInterface;
 
@@ -18,7 +22,12 @@ use Laminas\Db\ResultSet\ResultSetInterface;
  * - riwayat masuk dan riwayat akun B pindah ke A;
  * - nama, kata sandi, foto akun, dan isian Tentang milik A tetap. Isian Tentang A yang masih kosong diisi dari B;
  *   profil khusus website (nama dan foto) milik B dipakai hanya untuk website yang belum punya profil khusus dari A;
+ * - data modul lain (berkas, keanggotaan organisasi, buku keuangan, ...) dipindahkan oleh PemindahAkun milik modul itu;
+ *   kolom yang hanya mencatat siapa pelakunya (foreign key ON DELETE SET NULL) diganti ke A secara umum;
  * - akun B dihapus, sehingga semua session akun B tidak berlaku lagi.
+ *
+ * Menghapus akun B ikut menghapus semua baris yang menunjuknya (ON DELETE CASCADE). Karena itu penggabungan DITOLAK bila
+ * masih ada data B di tabel yang tidak punya pemindah, sehingga tidak ada data yang hilang diam-diam.
  *
  * Penggabungan tidak bisa dibatalkan. Semua perubahan database dijalankan dalam satu transaksi.
  *
@@ -34,6 +43,9 @@ final class GabungAkun
         DaftarUser::PERAN_ADMIN_SUPER => 3,
     ];
 
+    /** Tabel milik paket ini (tanpa awalan) yang sudah diurus kelas ini, atau memang dibuang bersama akun B. */
+    private const TABEL_SENDIRI = ['akses', 'email', 'riwayat', 'riwayatAkun', 'token', 'pengaturan', 'profil', 'ingat'];
+
     private readonly string $tUser;
     private readonly string $tAkses;
     private readonly string $tEmail;
@@ -44,12 +56,21 @@ final class GabungAkun
     private readonly string $tProfil;
     private readonly RiwayatAkun $riwayatAkun;
 
+    private readonly NamaTabel $tabel;
+
+    /**
+     * @param array<string, mixed> $config konfigurasi aplikasi, diteruskan ke pemindah data modul
+     * @param list<PemindahAkun>|null $pemindah null = dari semua paket yang terpasang (DaftarPemindah)
+     */
     public function __construct(
         private readonly Adapter $db,
         private readonly DaftarUser $daftar,
         NamaTabel $tabel = new NamaTabel(),
         private readonly ?PenyimpanFoto $foto = null,
+        private readonly array $config = [],
+        private ?array $pemindah = null,
     ) {
+        $this->tabel        = $tabel;
         $q                  = static fn (string $nama): string => $db->getPlatform()->quoteIdentifier($nama);
         $this->tUser        = $q($tabel->user());
         $this->tAkses       = $q($tabel->akses());
@@ -66,8 +87,9 @@ final class GabungAkun
      * Alasan dua akun tidak bisa digabung, atau null bila bisa.
      *
      * @param bool $lewatWeb dari halaman Pengaturan & Privasi: akun admin super hanya bisa digabung lewat terminal
+     * @param bool $periksaModul false = hanya keadaan akunnya, dipakai sebelum pemohon terbukti memiliki akun B
      */
-    public function alasanDitolak(User $a, User $b, bool $lewatWeb): ?string
+    public function alasanDitolak(User $a, User $b, bool $lewatWeb, bool $periksaModul = true): ?string
     {
         if ($a->id === $b->id) {
             return 'Email itu sudah milik akun Anda.';
@@ -85,13 +107,84 @@ final class GabungAkun
             return 'Akun admin super hanya bisa digabungkan oleh admin server lewat terminal.';
         }
 
-        return null;
+        return $periksaModul ? $this->alasanModul($this->konteks($a, $b)) : null;
+    }
+
+    private function konteks(User $a, User $b): KonteksGabung
+    {
+        return new KonteksGabung($this->db, $this->tabel->awalan, $a, $b, $this->config);
+    }
+
+    /** @return list<PemindahAkun> pemindah yang tabelnya ada di database ini */
+    private function pemindah(KonteksGabung $k): array
+    {
+        $this->pemindah ??= DaftarPemindah::dariComposer();
+
+        return array_values(array_filter($this->pemindah, static function (PemindahAkun $p) use ($k): bool {
+            foreach ($p->tabel() as $t) {
+                if ($k->ada($t)) {
+                    return true;
+                }
+            }
+
+            return false;
+        }));
+    }
+
+    private function alasanModul(KonteksGabung $k): ?string
+    {
+        $diurus = [];
+        foreach ($this->pemindah($k) as $p) {
+            $alasan = $p->alasanDitolak($k);
+            if ($alasan !== null) {
+                return $alasan;
+            }
+            array_push($diurus, ...$p->tabel());
+        }
+
+        $sisa = $this->dataTersisa($k, $diurus);
+
+        return $sisa === [] ? null : self::pesanSisa($sisa);
+    }
+
+    /**
+     * Tabel modul yang masih berisi baris milik B dan akan ikut terhapus bersama akunnya.
+     *
+     * @param list<string> $diurus tabel (tanpa awalan) yang dilewati
+     * @return list<string>
+     */
+    private function dataTersisa(KonteksGabung $k, array $diurus = []): array
+    {
+        $lewati = [
+            ...array_map(fn (string $t): string => $this->tabel->{$t}(), self::TABEL_SENDIRI),
+            ...array_map(static fn (string $t): string => $k->awalan . $t, $diurus),
+        ];
+        $q      = $this->db->getPlatform();
+        $sisa   = [];
+        foreach (RelasiUser::daftar($k) as $r) {
+            if ($r['kosongkan'] || in_array($r['tabel'], $lewati, true)) {
+                continue;
+            }
+            $ada = $this->baris('SELECT 1 AS ada FROM ' . $q->quoteIdentifier($r['tabel']) . ' WHERE ' . $q->quoteIdentifier($r['kolom']) . ' = ? LIMIT 1', [$k->b->id]);
+            if ($ada !== []) {
+                $sisa[] = $r['tabel'];
+            }
+        }
+
+        return array_values(array_unique($sisa));
+    }
+
+    /** @param list<string> $sisa */
+    private static function pesanSisa(array $sisa): string
+    {
+        return 'Akun itu masih punya data di modul yang belum mendukung penggabungan akun (tabel ' . implode(', ', $sisa)
+            . '), dan data itu akan hilang bila akunnya ditutup. Perbarui modul itu lebih dulu.';
     }
 
     /**
      * Ringkasan perubahan sebelum digabung, untuk ditampilkan saat meminta konfirmasi.
      *
-     * @return array{email: list<string>, akses: list<array{lingkup: string, peranB: string, peranA: ?string, peranAkhir: string}>}
+     * @return array{email: list<string>, akses: list<array{lingkup: string, peranB: string, peranA: ?string, peranAkhir: string}>, modul: list<string>}
      */
     public function ringkasan(User $a, User $b): array
     {
@@ -111,16 +204,19 @@ final class GabungAkun
             ];
         }
 
+        $k = $this->konteks($a, $b);
+
         return [
             'email' => array_column($this->daftar->email()->daftar($b->id), 'email'),
             'akses' => $akses,
+            'modul' => array_merge([], ...array_map(static fn (PemindahAkun $p): array => $p->ringkasan($k), $this->pemindah($k))),
         ];
     }
 
     /**
      * Menggabungkan akun B ke akun A. Panggil alasanDitolak() lebih dulu.
      *
-     * @return array{email: list<string>, akses: list<array{lingkup: string, peranB: string, peranA: ?string, peranAkhir: string}>}
+     * @return array{email: list<string>, akses: list<array{lingkup: string, peranB: string, peranA: ?string, peranAkhir: string}>, modul: list<string>}
      *         ringkasan yang sudah dijalankan
      */
     public function gabung(User $a, User $b): array
@@ -128,7 +224,8 @@ final class GabungAkun
         $ringkasan     = $this->ringkasan($a, $b);
         $fotoHapus     = [];
         $adaAdminSuper = $this->daftar->jumlahAdminSuper() > 0;
-        $koneksi   = $this->db->getDriver()->getConnection();
+        $konteks       = $this->konteks($a, $b);
+        $koneksi       = $this->db->getDriver()->getConnection();
         $koneksi->beginTransaction();
         try {
             $this->pindahEmail($a, $b);
@@ -145,6 +242,17 @@ final class GabungAkun
                 $fotoHapus[] = $b->foto;
             }
 
+            foreach ($this->pemindah($konteks) as $p) {
+                $p->pindah($konteks);
+            }
+            $this->gantiPelaku($konteks);
+
+            // Baris yang masih menunjuk B akan ikut terhapus bersama akunnya: batalkan, jangan sampai hilang diam-diam.
+            $sisa = $this->dataTersisa($konteks);
+            if ($sisa !== []) {
+                throw new \RuntimeException(self::pesanSisa($sisa));
+            }
+
             $this->jalankan("DELETE FROM {$this->tUser} WHERE id = ?", [$b->id]);
 
             // Pengaman terakhir: Dapur tidak boleh kehilangan semua admin supernya karena penggabungan.
@@ -155,6 +263,7 @@ final class GabungAkun
             $koneksi->commit();
         } catch (\Throwable $e) {
             $koneksi->rollback();
+            $konteks->batalkan();
 
             throw $e;
         }
@@ -165,6 +274,18 @@ final class GabungAkun
         }
 
         return $ringkasan;
+    }
+
+    /** Kolom "oleh siapa" di tabel modul mana pun (ON DELETE SET NULL): jejaknya tetap ada, kini atas nama A. */
+    private function gantiPelaku(KonteksGabung $k): void
+    {
+        $q = $this->db->getPlatform();
+        foreach (RelasiUser::daftar($k) as $r) {
+            if ($r['kosongkan']) {
+                $kolom = $q->quoteIdentifier($r['kolom']);
+                $this->jalankan('UPDATE ' . $q->quoteIdentifier($r['tabel']) . " SET {$kolom} = ? WHERE {$kolom} = ?", [$k->a->id, $k->b->id]);
+            }
+        }
     }
 
     public static function peranLebihRendah(string $x, string $y): string
