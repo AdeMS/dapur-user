@@ -499,6 +499,9 @@ final class Perintah
                 PHP_EOL,
             );
         }
+        foreach ($ringkasan['modul'] as $x) {
+            echo '  ' . $x . PHP_EOL;
+        }
         echo '  nama, kata sandi, dan foto akun tetap milik ' . $a->email . '; akun ' . $b->email . ' ditutup.' . PHP_EOL;
 
         if (! $ya) {
