@@ -21,6 +21,8 @@ final class Identitas
         public readonly string $inisial,
         /** Status singkat akun (sama di semua website); '' bila tidak diisi. */
         public readonly string $status = '',
+        /** Cara menyapa user, mis. "Pak Ade" (ProfilUser::sapa()); '' bila tidak diketahui. */
+        public readonly string $sapa = '',
     ) {
     }
 
@@ -35,6 +37,6 @@ final class Identitas
         $foto    = ($profil[ProfilUser::FOTO] ?? '') !== '' ? $profil[ProfilUser::FOTO] : $user->foto;
         $inisial = $nama === $user->nama ? $user->inisial() : User::inisialDari($nama, $tampilEmail);
 
-        return new self($nama, $tampilEmail, $foto === '' ? null : $pintu->alamatFoto($foto), $inisial, $status);
+        return new self($nama, $tampilEmail, $foto === '' ? null : $pintu->alamatFoto($foto), $inisial, $status, $daftar->profil()->sapa($user));
     }
 }
