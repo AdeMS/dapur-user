@@ -57,6 +57,7 @@ final class PabrikLayanan
                 $c->get(PengirimEmail::class),
                 $c->get(SuratTemplat::class),
                 $c->get(Pengaturan::class)->alamatWebsite,
+                $c->get(DaftarUser::class)->profil(),
             ),
             Autentikasi::class => new Autentikasi(
                 $c->get(DaftarUser::class),
