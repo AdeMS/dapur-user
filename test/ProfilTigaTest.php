@@ -200,6 +200,44 @@ final class ProfilTigaTest extends TestCase
         self::assertSame('Ade Saja', $this->daftar->cariId($this->ade)?->nama);
     }
 
+    public function testNamaPanggilan(): void
+    {
+        $kirim  = fn (array $isi): ResponseInterface => $this->handler('dashboard')->handle($this->permintaan('POST', 'dashboard', $this->ade, ['aksi' => 'nama'] + $isi));
+        $profil = $this->daftar->profil();
+
+        self::assertSame(302, $kirim(['nama_depan' => 'Ade', 'nama_tengah' => 'M', 'nama_belakang' => 'Saragih', 'nama_panggilan' => ' Ade '])->getStatusCode());
+        self::assertSame('Ade', $profil->ambil($this->ade)[ProfilUser::PANGGILAN] ?? null);
+
+        // Terlalu panjang: ditolak, isian dikembalikan ke form.
+        self::assertSame(422, $kirim(['nama_depan' => 'Ade', 'nama_panggilan' => str_repeat('a', ProfilUser::PANJANG_PANGGILAN_MAKS + 1)])->getStatusCode());
+        self::assertSame(str_repeat('a', ProfilUser::PANJANG_PANGGILAN_MAKS + 1), $this->renderer->data['namaPanggilan']);
+        self::assertSame('Ade', $profil->ambil($this->ade)[ProfilUser::PANGGILAN] ?? null);
+
+        // Form tanpa isian ini tidak menghapusnya; isian kosong menghapusnya.
+        $kirim(['nama_depan' => 'Ade', 'nama_belakang' => 'Saragih']);
+        self::assertSame('Ade', $profil->ambil($this->ade)[ProfilUser::PANGGILAN] ?? null);
+        $kirim(['nama_depan' => 'Ade', 'nama_belakang' => 'Saragih', 'nama_panggilan' => '']);
+        self::assertArrayNotHasKey(ProfilUser::PANGGILAN, $profil->ambil($this->ade));
+    }
+
+    public function testSapaan(): void
+    {
+        $kirim  = fn (array $isi): ResponseInterface => $this->handler('dashboard')->handle($this->permintaan('POST', 'dashboard', $this->ade, ['aksi' => 'nama', 'nama_depan' => 'Ade', 'nama_belakang' => 'Saragih'] + $isi));
+        $profil = $this->daftar->profil();
+        $sapa   = fn (): string => $profil->sapa($this->daftar->cariId($this->ade) ?? throw new \RuntimeException());
+
+        $kirim(['nama_panggilan' => '', 'sapaan' => '']);
+        self::assertSame('Ade', $sapa(), 'Tanpa panggilan: nama depan.');
+        $kirim(['nama_panggilan' => 'Adem', 'sapaan' => 'Pak']);
+        self::assertSame('Pak Adem', $sapa());
+        $kirim(['nama_panggilan' => 'Adem', 'sapaan' => '__lain', 'sapaan_lain' => 'Opung']);
+        self::assertSame('Opung Adem', $sapa());
+        self::assertSame(422, $kirim(['sapaan' => '__lain', 'sapaan_lain' => str_repeat('x', ProfilUser::PANJANG_SAPAAN_MAKS + 1)])->getStatusCode());
+        self::assertSame('Opung Adem', $sapa(), 'Sapaan terlalu panjang tidak disimpan.');
+        $kirim(['nama_panggilan' => 'Adem', 'sapaan' => '']);
+        self::assertSame('Adem', $sapa());
+    }
+
     public function testFotoAkunDiunggahDigantiDanDihapus(): void
     {
         self::assertSame(302, $this->unggah('dashboard', 'akun')->getStatusCode());
