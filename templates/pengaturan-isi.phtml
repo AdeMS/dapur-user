@@ -277,6 +277,46 @@ $formStatus = '<form method="post" action="' . $this->escapeHtmlAttr((string) $t
                             <label class="form-label user-pengaturan-label" for="pengaturan-nama-belakang">Nama belakang</label>
                             <input class="form-control" id="pengaturan-nama-belakang" name="nama_belakang" type="text" maxlength="100" autocomplete="family-name" value="<?= $this->escapeHtmlAttr($this->namaBelakang ?? '') ?>">
                         </div>
+                        <div class="col-md-4">
+                            <label class="form-label user-pengaturan-label" for="pengaturan-sapaan">Sapaan</label>
+<?php
+    $sapaan     = $this->sapaan ?? '';
+    $sapaanLain = $sapaan !== '' && ! in_array($sapaan, \AdeMS\Dapur\User\ProfilUser::SAPAAN_PILIHAN, true);
+?>
+                            <select class="form-select" id="pengaturan-sapaan" name="sapaan" data-sapaan>
+                                <option value=""<?= $sapaan === '' ? ' selected' : '' ?>>Tanpa sapaan</option>
+<?php foreach (\AdeMS\Dapur\User\ProfilUser::SAPAAN_PILIHAN as $pilihan) : ?>
+                                <option value="<?= $this->escapeHtmlAttr($pilihan) ?>"<?= $pilihan === $sapaan ? ' selected' : '' ?>><?= $this->escapeHtml($pilihan) ?></option>
+<?php endforeach ?>
+                                <option value="__lain"<?= $sapaanLain ? ' selected' : '' ?>>Sapaan lain…</option>
+                            </select>
+                            <input class="form-control mt-2" name="sapaan_lain" maxlength="<?= \AdeMS\Dapur\User\ProfilUser::PANJANG_SAPAAN_MAKS ?>" placeholder="Tulis sapaan, mis. Opung" aria-label="Sapaan lain" value="<?= $this->escapeHtmlAttr($sapaanLain ? $sapaan : '') ?>"<?= $sapaanLain ? '' : ' hidden' ?> data-sapaan-lain>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label user-pengaturan-label" for="pengaturan-nama-panggilan">Nama panggilan</label>
+                            <input class="form-control" id="pengaturan-nama-panggilan" name="nama_panggilan" type="text" maxlength="<?= \AdeMS\Dapur\User\ProfilUser::PANJANG_PANGGILAN_MAKS ?>" autocomplete="nickname" placeholder="Boleh kosong, mis. Ade" value="<?= $this->escapeHtmlAttr($this->namaPanggilan ?? '') ?>">
+                        </div>
+                        <div class="col-md-4 d-flex align-items-end">
+                            <div class="form-text mb-2">Disapa: <strong data-sapa-contoh><?= $this->escapeHtml($this->sapaContoh ?? '') ?></strong></div>
+                        </div>
+                        <script>
+                        (() => {
+                            const pilih = document.querySelector('[data-sapaan]');
+                            if (!pilih) { return; }
+                            const lain = document.querySelector('[data-sapaan-lain]');
+                            const panggilan = document.getElementById('pengaturan-nama-panggilan');
+                            const depan = document.getElementById('pengaturan-nama-depan');
+                            const contoh = document.querySelector('[data-sapa-contoh]');
+                            const perbarui = () => {
+                                lain.hidden = pilih.value !== '__lain';
+                                const sapaan = pilih.value === '__lain' ? lain.value.trim() : pilih.value;
+                                const nama = panggilan.value.trim() || depan.value.trim();
+                                contoh.textContent = [sapaan, nama].filter(Boolean).join(' ');
+                            };
+                            pilih.addEventListener('change', () => { perbarui(); if (!lain.hidden) { lain.focus(); } });
+                            [lain, panggilan, depan].forEach((el) => el.addEventListener('input', perbarui));
+                        })();
+                        </script>
                         <div class="col-12 form-text mt-1">Nama lengkap sekarang: <strong><?= $this->escapeHtml($this->user->nama) ?></strong>.<?php if (($this->namaDepan ?? '') === '') : ?> Isi nama depan (wajib), tengah, dan belakang; nama lengkap akan disusun dari ketiganya.<?php endif ?></div>
                     </div>
 <?php else : ?>
