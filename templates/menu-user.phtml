@@ -72,6 +72,9 @@ $avatar    = fn (string $kelas = ''): string => $this->partial('user::avatar', [
                                     <li class="dropdown-item-text d-flex align-items-center gap-2 user-menu-kepala">
                                         <?= $avatar('user-avatar-menu flex-shrink-0') ?>
                                         <div class="text-nowrap">
+<?php if (($identitas?->sapa ?? '') !== '') : ?>
+                                            <div class="small text-body-secondary">Halo, <?= $this->escapeHtml($identitas->sapa) ?></div>
+<?php endif ?>
                                             <div class="fw-semibold"><?= $this->escapeHtml($namaMenu) ?></div>
                                             <div class="small text-body-secondary"><?= $this->escapeHtml($identitas?->email ?? $this->emailTampil ?? $this->user->email) ?></div>
                                         </div>
