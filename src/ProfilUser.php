@@ -40,6 +40,31 @@ final class ProfilUser
 
     public const PANJANG_STATUS_MAKS = 100;
 
+    /** Nama panggilan: cara user ingin disapa, misalnya Ade. Boleh kosong. */
+    public const PANGGILAN = 'panggilan';
+
+    public const PANJANG_PANGGILAN_MAKS = 50;
+
+    /** Sapaan di depan nama panggilan, mis. Pak atau Kak. Boleh dari SAPAAN_PILIHAN atau buatan sendiri. */
+    public const SAPAAN = 'sapaan';
+
+    public const PANJANG_SAPAAN_MAKS = 20;
+
+    /** Sapaan yang umum dipakai; selain ini user boleh menulis sapaannya sendiri. */
+    public const SAPAAN_PILIHAN = ['Pak', 'Bu', 'Bang', 'Mas', 'Mbak', 'Kak', 'Dik', 'Om', 'Tante', 'Kang', 'Teh', 'Uda', 'Uni', 'Koh', 'Cik', 'Bung'];
+
+    /**
+     * Cara menyapa user, mis. "Pak Ade": sapaan (bila ada) lalu nama panggilan; tanpa nama panggilan dipakai nama depan,
+     * tanpa itu nama lengkapnya.
+     */
+    public function sapa(User $user): string
+    {
+        $isi       = $this->tersedia() ? $this->ambil($user->id) : [];
+        $panggilan = ($isi[self::PANGGILAN] ?? '') !== '' ? $isi[self::PANGGILAN] : ($user->namaDepan !== '' ? $user->namaDepan : $user->nama);
+
+        return trim(($isi[self::SAPAAN] ?? '') . ' ' . $panggilan);
+    }
+
     /** Kunci profil per website. */
     public const NAMA = 'nama';
     public const FOTO = 'foto';
