@@ -538,7 +538,19 @@ final class ProfilHandler implements RequestHandlerInterface
             $bagian[$k] = is_string($isi[$k] ?? null) ? trim($isi[$k]) : '';
         }
 
-        $form = ['namaDepan' => $bagian['nama_depan'], 'namaTengah' => $bagian['nama_tengah'], 'namaBelakang' => $bagian['nama_belakang']];
+        $panggilan = is_string($isi['nama_panggilan'] ?? null) ? trim($isi['nama_panggilan']) : '';
+        $form = ['namaDepan' => $bagian['nama_depan'], 'namaTengah' => $bagian['nama_tengah'], 'namaBelakang' => $bagian['nama_belakang'], 'namaPanggilan' => $panggilan];
+        $sapaan = is_string($isi['sapaan'] ?? null) ? trim($isi['sapaan']) : '';
+        if ($sapaan === '__lain') {
+            $sapaan = is_string($isi['sapaan_lain'] ?? null) ? trim($isi['sapaan_lain']) : '';
+        }
+        $form['sapaan'] = $sapaan;
+        if (mb_strlen($panggilan, 'UTF-8') > ProfilUser::PANJANG_PANGGILAN_MAKS || preg_match('/[\x00-\x1f\x7f]/u', $panggilan) !== 0) {
+            return $this->galat($request, $user, 'nama', sprintf('Nama panggilan paling panjang %d karakter.', ProfilUser::PANJANG_PANGGILAN_MAKS), 422, $form);
+        }
+        if (mb_strlen($sapaan, 'UTF-8') > ProfilUser::PANJANG_SAPAAN_MAKS || preg_match('/[\x00-\x1f\x7f]/u', $sapaan) !== 0) {
+            return $this->galat($request, $user, 'nama', sprintf('Sapaan paling panjang %d karakter.', ProfilUser::PANJANG_SAPAAN_MAKS), 422, $form);
+        }
         foreach ($bagian as $k => $nilai) {
             if (mb_strlen($nilai, 'UTF-8') > self::PANJANG_BAGIAN_NAMA || preg_match('/[\x00-\x1f\x7f]/u', $nilai) !== 0) {
                 return $this->galat($request, $user, 'nama', sprintf('Setiap bagian nama paling panjang %d karakter.', self::PANJANG_BAGIAN_NAMA), 422, $form);
@@ -559,6 +571,10 @@ final class ProfilHandler implements RequestHandlerInterface
             if ($nama !== $user->nama) {
                 $this->catatAkun($request, $user, RiwayatAkun::UBAH_NAMA, $user->nama . ' → ' . $nama);
             }
+        }
+        // Form lama tanpa isian ini (mis. templat yang belum diperbarui) tidak menghapus nama panggilan.
+        if (array_key_exists('nama_panggilan', $isi) && $this->daftar->profil()->tersedia()) {
+            $this->daftar->profil()->simpan($user->id, '', [ProfilUser::PANGGILAN => $panggilan] + (array_key_exists('sapaan', $isi) ? [ProfilUser::SAPAAN => $sapaan] : []));
         }
 
         $sesi->simpan(self::SESI_PESAN, 'Nama sudah disimpan.');
@@ -972,6 +988,7 @@ final class ProfilHandler implements RequestHandlerInterface
             'aktif'   => $target->aktif,
             'tentang' => $tentang,
             'status'  => $isi[ProfilUser::STATUS] ?? '',
+            'panggilan' => $isi[ProfilUser::PANGGILAN] ?? '',
             'diri'    => $diri,
         ];
     }
@@ -1002,6 +1019,9 @@ final class ProfilHandler implements RequestHandlerInterface
             // Tentang khusus website ini (null di dashboard utama); isian kosong memakai Tentang akun.
             'tentangWebsite' => $website === null ? null : array_intersect_key($website, ProfilUser::TENTANG + [ProfilUser::LOKASI_ID => true]),
             'statusAkun'     => $isiAkun[ProfilUser::STATUS] ?? '',
+            'namaPanggilan'  => $isiAkun[ProfilUser::PANGGILAN] ?? '',
+            'sapaan'         => $isiAkun[ProfilUser::SAPAAN] ?? '',
+            'sapaContoh'     => $profil->sapa($user),
             'formatJam'      => $this->formatJam($user),
             'alamatLokasi'   => $tersedia && $this->lokasiSiap() ? $this->pintu->alamatLokasi() : null,
             'isianTentang'   => array_map(static fn (array $d): array => ['label' => $d[0], 'maks' => $d[1]], ProfilUser::TENTANG),
