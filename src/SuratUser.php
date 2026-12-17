@@ -22,6 +22,8 @@ final class SuratUser
         private readonly PengirimEmail $pengirim,
         private readonly SuratTemplat $surat,
         private readonly ?string $alamatWebsite = null,
+        /** Untuk menyapa dengan sapaan dan nama panggilan pilihan user ("Halo Pak Ade"). */
+        private readonly ?ProfilUser $profil = null,
     ) {
     }
 
@@ -52,7 +54,7 @@ final class SuratUser
     public function kirimUndangan(User $user, string $tautan, string $pengundang, string $namaWebsite, ?string $kepada = null): void
     {
         $this->kirim('user::email-undangan', $kepada ?? $user->email, $user->nama, "Undangan bergabung ke {$namaWebsite}", [
-            'nama'        => $user->nama,
+            'nama'        => $this->sapa($user),
             'tautan'      => $tautan,
             'pengundang'  => $pengundang,
             'namaWebsite' => $namaWebsite,
@@ -68,7 +70,7 @@ final class SuratUser
     public function kirimLupaSandi(User $user, string $tautan, string $namaWebsite, ?string $kepada = null): void
     {
         $this->kirim('user::email-lupa-sandi', $kepada ?? $user->email, $user->nama, "Atur ulang kata sandi {$namaWebsite}", [
-            'nama'        => $user->nama,
+            'nama'        => $this->sapa($user),
             'tautan'      => $tautan,
             'namaWebsite' => $namaWebsite,
             'menit'       => intdiv(TokenUser::MASA_BERLAKU[TokenUser::LUPA_SANDI], 60),
@@ -80,7 +82,7 @@ final class SuratUser
     {
         $this->kirim('user::email-verifikasi', $emailBaru, $user->nama, "Konfirmasi email baru {$namaWebsite}", [
             'tambah'      => $tambah,
-            'nama'        => $user->nama,
+            'nama'        => $this->sapa($user),
             'emailBaru'   => $emailBaru,
             'tautan'      => $tautan,
             'namaWebsite' => $namaWebsite,
@@ -97,7 +99,7 @@ final class SuratUser
     public function kirimPemberitahuanEmail(User $user, string $emailBaru, bool $sudahDiganti, string $namaWebsite): void
     {
         $this->kirim('user::email-pemberitahuan', $user->email, $user->nama, "Perubahan email akun {$namaWebsite}", [
-            'nama'         => $user->nama,
+            'nama'         => $this->sapa($user),
             'emailBaru'    => $emailBaru,
             'sudahDiganti' => $sudahDiganti,
             'namaWebsite'  => $namaWebsite,
@@ -112,7 +114,7 @@ final class SuratUser
     public function kirimKonfirmasiGabung(User $akun, string $emailB, string $tautan, string $namaWebsite): void
     {
         $this->kirim('user::email-gabung-konfirmasi', $emailB, '', "Konfirmasi penggabungan akun {$namaWebsite}", [
-            'nama'        => $akun->nama,
+            'nama'        => $this->sapa($akun),
             'emailAkun'   => $akun->email,
             'emailB'      => $emailB,
             'tautan'      => $tautan,
@@ -129,7 +131,7 @@ final class SuratUser
     public function kirimGabungSelesai(User $akun, string $emailB, string $kepada, string $namaWebsite): void
     {
         $this->kirim('user::email-gabung-selesai', $kepada, $akun->nama, "Akun sudah digabungkan {$namaWebsite}", [
-            'nama'        => $akun->nama,
+            'nama'        => $this->sapa($akun),
             'emailAkun'   => $akun->email,
             'emailB'      => $emailB,
             'namaWebsite' => $namaWebsite,
@@ -140,5 +142,14 @@ final class SuratUser
     private function kirim(string $template, string $kepada, string $nama, string $subjek, array $data): void
     {
         $this->pengirim->kirim($this->surat->buat($template, $data, $kepada, $subjek, $nama));
+    }
+
+    private function sapa(User $user): string
+    {
+        try {
+            return $this->profil?->sapa($user) ?? $user->nama;
+        } catch (\Throwable) {
+            return $user->nama;
+        }
     }
 }
