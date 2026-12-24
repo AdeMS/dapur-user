@@ -61,9 +61,8 @@ $this->headTitle('Masuk');
                         </div>
 <?php if ($this->bisaIngat ?? false) : ?>
                         <div class="form-check mb-3">
-                            <input class="form-check-input" type="checkbox" id="ingat" name="ingat" value="1"<?= ($this->ingat ?? false) ? ' checked' : '' ?> aria-describedby="ingatKet">
-                            <label class="form-check-label" for="ingat">Ingat saya di perangkat ini</label>
-                            <div class="form-text" id="ingatKet">Tetap masuk selama dipakai paling tidak sekali dalam <?= (int) $this->hariIngat ?> hari, paling lama <?= \AdeMS\Dapur\User\IngatPerangkat::HARI_MAKS ?> hari. Jangan dicentang di komputer umum.</div>
+                            <input class="form-check-input" type="checkbox" id="ingat" name="ingat" value="1"<?= ($this->ingat ?? false) ? ' checked' : '' ?>>
+                            <label class="form-check-label" for="ingat">Ingat saya di perangkat ini</label> <button type="button" class="dapur-keterangan" data-bs-content="Tetap masuk selama dipakai paling tidak sekali dalam <?= (int) $this->hariIngat ?> hari, paling lama <?= \AdeMS\Dapur\User\IngatPerangkat::HARI_MAKS ?> hari. Jangan dicentang di komputer umum." aria-label="Keterangan"><i class="bi bi-info-circle" aria-hidden="true"></i></button>
                         </div>
 <?php endif ?>
                         <button type="submit" class="btn btn-success w-100 fw-semibold">Masuk</button>
