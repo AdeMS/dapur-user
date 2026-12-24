@@ -691,7 +691,7 @@ $gabungTampil = $gabungAkun !== null && ($gabungAkun['tersedia'] || $gabungAkun[
                 <form method="post" class="mb-0" id="pengaturan-form-jam">
                     <?= $csrf ?>
                     <input type="hidden" name="aksi" value="format_jam">
-                    <label class="form-label user-pengaturan-label" for="pengaturan-format-jam">Format jam</label>
+                    <label class="form-label user-pengaturan-label" for="pengaturan-format-jam">Format jam <button type="button" class="dapur-keterangan" data-bs-content="Berlaku untuk jam yang ditampilkan dan isian jam di form, misalnya jam transaksi di Uang AdeMS." aria-label="Keterangan"><i class="bi bi-info-circle" aria-hidden="true"></i></button></label>
                     <div class="d-flex flex-wrap align-items-center gap-2">
                         <select class="form-select w-auto" id="pengaturan-format-jam" name="format_jam" onchange="this.form.requestSubmit()">
 <?php foreach (\AdeMS\Dapur\User\Handler\ProfilHandler::FORMAT_JAM_LABEL as $nilaiJam => $labelJam) : ?>
@@ -702,7 +702,6 @@ $gabungTampil = $gabungAkun !== null && ($gabungAkun['tersedia'] || $gabungAkun[
                         </select>
                         <noscript><button type="submit" class="btn btn-outline-secondary">Simpan</button></noscript>
                     </div>
-                    <div class="form-text">Berlaku untuk jam yang ditampilkan dan isian jam di form, misalnya jam transaksi di Uang AdeMS.</div>
                 </form>
             </div>
 <?php endif ?>
@@ -826,14 +825,13 @@ $gabungTampil = $gabungAkun !== null && ($gabungAkun['tersedia'] || $gabungAkun[
                         <input class="form-control" id="pengaturan-email-lama" type="email" value="<?= $this->escapeHtmlAttr($this->user->email) ?>" readonly disabled>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label" for="pengaturan-email-baru">Email baru</label>
+                        <label class="form-label" for="pengaturan-email-baru">Email baru <button type="button" class="dapur-keterangan" data-bs-content="Tautan konfirmasi dikirim ke email baru. Email akun berubah setelah tautan itu dibuka, dan email lama menerima pemberitahuan." aria-label="Keterangan"><i class="bi bi-info-circle" aria-hidden="true"></i></button></label>
                         <input class="form-control" id="pengaturan-email-baru" name="email_baru" type="email" maxlength="190" autocomplete="email" required value="<?= $this->escapeHtmlAttr($galatDi('email') ? ($this->emailBaru ?? '') : '') ?>">
                     </div>
                     <div class="mb-3">
                         <label class="form-label" for="pengaturan-email-sandi">Kata sandi sekarang</label>
                         <input class="form-control" id="pengaturan-email-sandi" name="sandi_sekarang" type="password" autocomplete="current-password" required>
                     </div>
-                    <p class="form-text mb-0">Tautan konfirmasi dikirim ke email baru. Email akun berubah setelah tautan itu dibuka, dan email lama menerima pemberitahuan.</p>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
@@ -856,14 +854,13 @@ $gabungTampil = $gabungAkun !== null && ($gabungAkun['tersedia'] || $gabungAkun[
                     <?= $csrf ?>
                     <input type="hidden" name="aksi" value="tambah_email">
                     <div class="mb-3">
-                        <label class="form-label" for="pengaturan-tambah-baru">Email yang ditambahkan</label>
+                        <label class="form-label" for="pengaturan-tambah-baru">Email yang ditambahkan <button type="button" class="dapur-keterangan" data-bs-content="Tautan konfirmasi dikirim ke email itu. Email ditambahkan ke akun Anda setelah tautannya dibuka; email utama tidak berubah." aria-label="Keterangan"><i class="bi bi-info-circle" aria-hidden="true"></i></button></label>
                         <input class="form-control" id="pengaturan-tambah-baru" name="email_baru" type="email" maxlength="190" autocomplete="email" required value="<?= $this->escapeHtmlAttr($galatDi('tambah_email') ? ($this->emailBaru ?? '') : '') ?>">
                     </div>
                     <div class="mb-3">
                         <label class="form-label" for="pengaturan-tambah-sandi">Kata sandi sekarang</label>
                         <input class="form-control" id="pengaturan-tambah-sandi" name="sandi_sekarang" type="password" autocomplete="current-password" required>
                     </div>
-                    <p class="form-text mb-0">Tautan konfirmasi dikirim ke email itu. Email ditambahkan ke akun Anda setelah tautannya dibuka; email utama tidak berubah.</p>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Batal</button>
