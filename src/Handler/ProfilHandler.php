@@ -92,7 +92,7 @@ final class ProfilHandler implements RequestHandlerInterface
         self::HALAMAN_PENGATURAN => [
             'nama', 'sandi', 'email', 'tambah_email', 'utama_email', 'hapus_email', 'email_website',
             'foto', 'hapus_foto', 'pakai_foto', 'buang_foto', 'status', 'tentang', 'nama_website', 'gabung_akun',
-            'lupakan_perangkat', 'lupakan_semua_perangkat', 'format_jam',
+            'lupakan_perangkat', 'lupakan_semua_perangkat', 'format_jam', 'tampil_sesama',
         ],
     ];
 
@@ -210,6 +210,7 @@ final class ProfilHandler implements RequestHandlerInterface
             'nama_website'  => $this->simpanNamaWebsite($request, $user, $sesi, $isi),
             'gabung_akun'   => $this->gabungAkun($request, $user, $sesi, $isi),
             'format_jam'    => $this->simpanFormatJam($request, $user, $sesi, $isi),
+            'tampil_sesama' => $this->simpanTampilSesama($request, $user, $sesi, $isi),
             'lupakan_perangkat', 'lupakan_semua_perangkat' => $this->lupakanPerangkat($request, $user, $sesi, $isi, $aksi === 'lupakan_semua_perangkat'),
             default => $this->galat($request, $user, null, 'Permintaan tidak dikenal.', 400),
         };
@@ -742,6 +743,30 @@ final class ProfilHandler implements RequestHandlerInterface
         return new RedirectResponse($this->alamatPengaturan('pengaturan'));
     }
 
+    /**
+     * Privasi: apakah nama dan foto akun boleh dilihat orang lain yang berbagi hal yang sama (PengaturanUser::
+     * TAMPIL_KE_SESAMA). Berlaku di semua website, tidak dicatat di riwayat akun.
+     *
+     * @param array<mixed> $isi
+     */
+    private function simpanTampilSesama(ServerRequestInterface $request, User $user, Sesi $sesi, array $isi): ResponseInterface
+    {
+        if ($this->pengaturanUser === null || ! $this->pengaturanUser->tersedia()) {
+            return $this->galat($request, $user, null, 'Pengaturan belum bisa disimpan di server ini.', 503);
+        }
+        $ya = ($isi['tampil_sesama'] ?? null) === '1';
+        if ($ya) {
+            $this->pengaturanUser->simpan($user->id, PengaturanUser::TAMPIL_KE_SESAMA, '1');
+        } else {
+            $this->pengaturanUser->hapus($user->id, PengaturanUser::TAMPIL_KE_SESAMA);
+        }
+        $sesi->simpan(self::SESI_PESAN, $ya
+            ? 'Nama dan foto Anda kini terlihat oleh orang lain yang berbagi hal yang sama dengan Anda.'
+            : 'Nama dan foto Anda tidak lagi terlihat oleh orang lain yang berbagi hal yang sama dengan Anda.');
+
+        return new RedirectResponse($this->alamatPengaturan('pengaturan'));
+    }
+
     private function simpanStatus(ServerRequestInterface $request, User $user, Sesi $sesi, array $isi): ResponseInterface
     {
         $teks = is_string($isi[ProfilUser::STATUS] ?? null) ? trim($isi[ProfilUser::STATUS]) : '';
@@ -1023,6 +1048,8 @@ final class ProfilHandler implements RequestHandlerInterface
             'sapaan'         => $isiAkun[ProfilUser::SAPAAN] ?? '',
             'sapaContoh'     => $profil->sapa($user),
             'formatJam'      => $this->formatJam($user),
+            'tampilSesama'   => $this->pengaturanUser !== null && $this->pengaturanUser->tersedia()
+                ? $this->pengaturanUser->ambil($user->id, PengaturanUser::TAMPIL_KE_SESAMA) === '1' : null,
             'alamatLokasi'   => $tersedia && $this->lokasiSiap() ? $this->pintu->alamatLokasi() : null,
             'isianTentang'   => array_map(static fn (array $d): array => ['label' => $d[0], 'maks' => $d[1]], ProfilUser::TENTANG),
             'profilWebsite'  => $website === null ? null : [
