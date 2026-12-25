@@ -34,6 +34,22 @@ final class PengaturanUserTest extends TestCase
         self::assertSame('lain', $pengaturan->ambil($b, 'dashboard.uji'));
     }
 
+    public function testBersediaTerlihatOlehSesama(): void
+    {
+        $db         = DatabaseUji::baru();
+        $daftar     = new DaftarUser($db);
+        $pengaturan = new PengaturanUser($db);
+        $a          = $daftar->buat('a@contoh.com', 'A', 'kata-sandi-panjang');
+        $b          = $daftar->buat('b@contoh.com', 'B', 'kata-sandi-panjang');
+        $c          = $daftar->buat('c@contoh.com', 'C', 'kata-sandi-panjang');
+
+        self::assertSame([], $pengaturan->bersediaTerlihat([$a, $b, $c]), 'Bawaan: tidak terlihat.');
+        $pengaturan->simpan($b, PengaturanUser::TAMPIL_KE_SESAMA, '1');
+        $pengaturan->simpan($c, PengaturanUser::TAMPIL_KE_SESAMA, '1');
+        self::assertSame([$b], $pengaturan->bersediaTerlihat([$a, $b]));
+        self::assertSame([], $pengaturan->bersediaTerlihat([]));
+    }
+
     public function testTidakTersediaSebelumPasang(): void
     {
         $db = DatabaseUji::baru();
