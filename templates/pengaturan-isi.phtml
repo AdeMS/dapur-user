@@ -703,6 +703,16 @@ $gabungTampil = $gabungAkun !== null && ($gabungAkun['tersedia'] || $gabungAkun[
                         <noscript><button type="submit" class="btn btn-outline-secondary">Simpan</button></noscript>
                     </div>
                 </form>
+<?php if (($this->tampilSesama ?? null) !== null) : ?>
+                <h3 class="h6 mt-4">Privasi</h3>
+                <form method="post" class="mb-0 form-check form-switch" id="pengaturan-form-sesama">
+                    <?= $csrf ?>
+                    <input type="hidden" name="aksi" value="tampil_sesama">
+                    <input class="form-check-input" type="checkbox" role="switch" id="pengaturan-tampil-sesama" name="tampil_sesama" value="1"<?= $this->tampilSesama ? ' checked' : '' ?> onchange="this.form.requestSubmit()">
+                    <label class="form-check-label" for="pengaturan-tampil-sesama">Tampilkan nama dan foto saya kepada orang lain yang berbagi hal yang sama dengan saya</label> <button type="button" class="dapur-keterangan" data-bs-content="Misalnya sebuah label di Uang AdeMS dibagikan kepada Anda dan beberapa orang lain. Bila dimatikan, penerima lain hanya melihat jumlah orangnya, bukan nama Anda. Pemilik yang membagikan selalu melihat nama Anda." aria-label="Keterangan"><i class="bi bi-info-circle" aria-hidden="true"></i></button>
+                    <noscript><button type="submit" class="btn btn-sm btn-outline-secondary ms-2">Simpan</button></noscript>
+                </form>
+<?php endif ?>
             </div>
 <?php endif ?>
         </div>
