@@ -47,6 +47,13 @@ vendor/bin/dapur-user buat-admin admin@contoh.com --nama="Nama Lengkap"
 [adems/dapur-database](https://github.com/AdeMS/dapur-database)). Pada Dapur AdeMS sebelum 2.10, pakai
 `vendor/bin/dapur-user pasang`, yang hanya memasang tabel modul ini.
 
+### Memperbarui dari 2.17 ke 2.18
+
+Tanpa `php dapur pasang`. Tab Pengaturan di Pengaturan & Privasi mendapat bagian **Privasi**: sakelar "Tampilkan nama
+saya kepada sesama penerima" (bawaan mati). Modul yang membagikan sesuatu kepada beberapa orang sekaligus (mis. label
+Uang AdeMS) hanya menampilkan nama penerima yang menyalakannya kepada penerima lain; lihat
+`PengaturanUser::bersediaTerlihat()`. Email tidak pernah ditampilkan.
+
 ### Memperbarui dari 2.15 ke 2.16
 
 Nama tampilan peran "Admin Web" menjadi **Admin Website**. Nilai di database dan kode (`admin_web`) tidak berubah, jadi
@@ -461,6 +468,9 @@ dibuka langsung lewat `?tab=akun|aktivitas|riwayat`:
   pada akun lain. Email admin yang mengubah akunnya tidak ditampilkan (cukup "Admin").
 - **Riwayat masuk**: 20 catatan login terakhir, dengan perangkat yang diringkas (misalnya `Edge 157 · Windows`).
   Teks user agent lengkap muncul saat kursor diarahkan ke nama perangkat.
+
+Tab **Pengaturan** (`?tab=pengaturan`) berisi format jam dan **Privasi**: apakah nama Anda boleh terlihat oleh orang
+lain yang menerima bagian yang sama (mis. sesama penerima sebuah label di Uang AdeMS). Bawaannya tidak.
 
 Aktivitas dan Riwayat masuk punya tombol **Tampilkan lebih banyak** bila masih ada catatan lain: setiap klik
 menambah 20 baris (`?tab=riwayat&jumlah=40`, dan seterusnya, paling banyak 480) dan melompat ke baris baru pertama.
