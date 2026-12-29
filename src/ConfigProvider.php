@@ -48,6 +48,7 @@ final class ConfigProvider
                     PengaturanUser::class,
                     TokenUser::class,
                     IngatPerangkat::class,
+                    DuaLangkah::class,
                     FotoUser::class,
                     GabungAkun::class,
                     SuratUser::class,
