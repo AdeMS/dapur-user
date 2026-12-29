@@ -36,6 +36,12 @@ final class RiwayatAkun
     /** 2.4: akun lain digabungkan ke akun ini. */
     public const GABUNG_AKUN   = 'gabung_akun';
 
+    /** Verifikasi dua langkah (2.19): diaktifkan, dimatikan, diatur ulang admin, kode cadangan dibuat ulang. */
+    public const DUA_LANGKAH_AKTIF = 'dua_langkah_aktif';
+    public const DUA_LANGKAH_MATI  = 'dua_langkah_mati';
+    public const DUA_LANGKAH_ULANG = 'dua_langkah_ulang';
+    public const KODE_CADANGAN     = 'kode_cadangan';
+
     /** Label peristiwa untuk tampilan. */
     private const LABEL = [
         self::BUAT_USER   => 'Buat user',
@@ -54,6 +60,10 @@ final class RiwayatAkun
         self::UBAH_FOTO     => 'Ubah foto',
         self::UBAH_PROFIL   => 'Ubah profil',
         self::GABUNG_AKUN   => 'Gabung akun',
+        self::DUA_LANGKAH_AKTIF => 'Dua langkah aktif',
+        self::DUA_LANGKAH_MATI  => 'Dua langkah mati',
+        self::DUA_LANGKAH_ULANG => 'Dua langkah diatur ulang',
+        self::KODE_CADANGAN     => 'Kode cadangan baru',
     ];
 
     private const PANJANG_TEKS = 255;
