@@ -37,6 +37,22 @@ final class Pengaturan
      */
     public readonly string $folderFoto;
 
+    /** Verifikasi dua langkah (2.19): tiap orang memilih sendiri. */
+    public const DUA_LANGKAH_PILIHAN = 'pilihan';
+    /** Wajib untuk Admin Super dan Admin Website. */
+    public const DUA_LANGKAH_ADMIN = 'admin';
+    /** Wajib untuk semua akun di website ini. */
+    public const DUA_LANGKAH_SEMUA = 'semua';
+
+    /** Kebijakan verifikasi dua langkah di website ini: `'user' => ['dua_langkah' => 'pilihan'|'admin'|'semua']`. */
+    public readonly string $duaLangkah;
+
+    /**
+     * Kunci 32 byte untuk mengenkripsi rahasia verifikasi dua langkah, dari `'user' => ['kunci_dua_langkah' =>
+     * '<base64>']`. Null bila tidak diatur: fiturnya tidak tersedia.
+     */
+    public readonly ?string $kunciDuaLangkah;
+
     /**
      * Isi $config['user'] dari konfigurasi lengkap. Awalan tabel bersama `'database' => ['awalan_tabel' => ...]`
      * (sejak 2.5, dipakai semua modul) menang atas `'user' => ['awalan_tabel' => ...]` yang lama.
@@ -81,6 +97,33 @@ final class Pengaturan
         }
 
         $this->folderFoto = $folder === null ? Konteks::folderInti() . '/data/upload/avatar' : rtrim($folder, '/');
+
+        $kebijakan = $config['dua_langkah'] ?? self::DUA_LANGKAH_PILIHAN;
+        if (! in_array($kebijakan, [self::DUA_LANGKAH_PILIHAN, self::DUA_LANGKAH_ADMIN, self::DUA_LANGKAH_SEMUA], true)) {
+            throw new RuntimeException("Pengaturan 'dua_langkah' user harus 'pilihan', 'admin', atau 'semua'.");
+        }
+        $this->duaLangkah = $kebijakan;
+
+        $kunci = $config['kunci_dua_langkah'] ?? null;
+        if ($kunci === null || $kunci === '') {
+            $this->kunciDuaLangkah = null;
+        } else {
+            $biner = is_string($kunci) ? base64_decode($kunci, true) : false;
+            if ($biner === false || strlen($biner) !== 32) {
+                throw new RuntimeException("Pengaturan 'kunci_dua_langkah' user harus base64 dari 32 byte acak.");
+            }
+            $this->kunciDuaLangkah = $biner;
+        }
+    }
+
+    /** Apakah kebijakan mewajibkan verifikasi dua langkah untuk peran ini. */
+    public function wajibDuaLangkah(?string $peran): bool
+    {
+        return match ($this->duaLangkah) {
+            self::DUA_LANGKAH_SEMUA => $peran !== null,
+            self::DUA_LANGKAH_ADMIN => DaftarUser::peranAdmin($peran),
+            default                 => false,
+        };
     }
 
     private static function zona(mixed $nama): DateTimeZone
