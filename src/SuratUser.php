@@ -138,6 +138,43 @@ final class SuratUser
         ]);
     }
 
+    /** Verifikasi dua langkah diaktifkan oleh pemilik akun. */
+    public const KEAMANAN_AKTIF = 'aktif';
+    /** Verifikasi dua langkah dimatikan oleh pemilik akun. */
+    public const KEAMANAN_MATI = 'mati';
+    /** Verifikasi dua langkah diatur ulang oleh admin atau dari terminal. */
+    public const KEAMANAN_ATUR_ULANG = 'atur_ulang';
+    /** Satu kode cadangan dipakai untuk masuk. */
+    public const KEAMANAN_CADANGAN = 'cadangan';
+    /** Kode cadangan dibuat ulang. */
+    public const KEAMANAN_CADANGAN_BARU = 'cadangan_baru';
+
+    private const SUBJEK_KEAMANAN = [
+        self::KEAMANAN_AKTIF         => 'Verifikasi dua langkah diaktifkan',
+        self::KEAMANAN_MATI          => 'Verifikasi dua langkah dimatikan',
+        self::KEAMANAN_ATUR_ULANG    => 'Verifikasi dua langkah diatur ulang',
+        self::KEAMANAN_CADANGAN      => 'Kode cadangan dipakai untuk masuk',
+        self::KEAMANAN_CADANGAN_BARU => 'Kode cadangan dibuat ulang',
+    ];
+
+    /**
+     * Kabar perubahan verifikasi dua langkah ke email utama akun, supaya pemiliknya tahu bila bukan dia yang
+     * melakukannya. Email tidak pernah memuat kode atau rahasia.
+     *
+     * @param self::KEAMANAN_* $peristiwa
+     * @param int|null $sisa kode cadangan yang tersisa (untuk KEAMANAN_CADANGAN)
+     * @throws GagalKirim
+     */
+    public function kirimKabarKeamanan(User $user, string $peristiwa, string $namaWebsite, ?int $sisa = null): void
+    {
+        $this->kirim('user::email-keamanan', $user->email, $user->nama, (self::SUBJEK_KEAMANAN[$peristiwa] ?? 'Perubahan keamanan akun') . " {$namaWebsite}", [
+            'nama'        => $this->sapa($user),
+            'peristiwa'   => $peristiwa,
+            'namaWebsite' => $namaWebsite,
+            'sisa'        => $sisa,
+        ]);
+    }
+
     /** @param array<string, mixed> $data */
     private function kirim(string $template, string $kepada, string $nama, string $subjek, array $data): void
     {
