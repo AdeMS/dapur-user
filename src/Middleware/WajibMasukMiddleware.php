@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace AdeMS\Dapur\User\Middleware;
 
 use AdeMS\Dapur\User\DaftarUser;
+use AdeMS\Dapur\User\Pengaturan;
+use AdeMS\Dapur\User\DuaLangkah;
 use AdeMS\Dapur\User\Identitas;
 use AdeMS\Dapur\User\IngatPerangkat;
 use AdeMS\Dapur\User\Pintu;
@@ -43,6 +45,12 @@ final class WajibMasukMiddleware implements MiddlewareInterface
     public const SESI_INGAT         = 'user.ingat';
     public const SESI_INGAT_SENTUH  = 'user.ingat_disentuh';
 
+    /** Kata sandi sudah benar dan kode verifikasi dua langkah sedang ditunggu: [id, email, ingat, waktu] (2.19). */
+    public const SESI_MENUNGGU = 'user.menunggu_kode';
+
+    /** Akun ini sudah dipastikan memakai verifikasi dua langkah, supaya tidak ditanyakan ke database tiap halaman. */
+    public const SESI_DUA_LANGKAH = 'user.dua_langkah';
+
     /** Nama atribut request berisi peran user di lingkup pintu ini: 'admin_super', 'admin_web', atau 'anggota'. */
     public const ATRIBUT_PERAN = 'user.peran';
 
@@ -62,6 +70,9 @@ final class WajibMasukMiddleware implements MiddlewareInterface
         private readonly ?RiwayatMasuk $riwayat = null,
         /** Dipanggil sekali sesudah user dipastikan masuk, mis. menerapkan pilihan format jam akun (2.11). */
         private readonly ?Closure $sesudahMasuk = null,
+        /** Verifikasi dua langkah dan kebijakan wajibnya (2.19); null = tidak ada yang diwajibkan. */
+        private readonly ?DuaLangkah $dua = null,
+        private readonly ?Pengaturan $atur = null,
     ) {
     }
 
@@ -117,6 +128,14 @@ final class WajibMasukMiddleware implements MiddlewareInterface
             ($this->sesudahMasuk)($user);
         }
 
+        // Kebijakan mewajibkan verifikasi dua langkah, tetapi akun ini belum mengaktifkannya: hanya halaman
+        // Pengaturan & Privasi (tempat mengaktifkan), fotonya, dan Keluar yang terbuka.
+        if ($this->harusPasangDuaLangkah($request, $sesi, $user, $peran)) {
+            $alih = new RedirectResponse($this->pintu->alamatPengaturan() . '?tab=keamanan', 303);
+
+            return $cookie === null ? $alih : $alih->withAddedHeader('Set-Cookie', $cookie);
+        }
+
         $identitas = Identitas::untuk($user, $this->pintu->lingkup, $this->daftar, $this->pintu);
 
         $jawaban = $handler->handle(
@@ -127,6 +146,32 @@ final class WajibMasukMiddleware implements MiddlewareInterface
         );
 
         return $cookie === null ? $jawaban : $jawaban->withAddedHeader('Set-Cookie', $cookie);
+    }
+
+    private function harusPasangDuaLangkah(ServerRequestInterface $request, Sesi $sesi, User $user, string $peran): bool
+    {
+        if ($this->dua === null || $this->atur === null || ! $this->atur->wajibDuaLangkah($peran)) {
+            return false;
+        }
+        // Sudah dipastikan aktif di session ini: tidak perlu bertanya ke database tiap halaman.
+        if ($sesi->ambil(self::SESI_DUA_LANGKAH) === true) {
+            return false;
+        }
+        // Server belum menyiapkan fiturnya (tanpa kunci atau belum pasang): tidak ada yang bisa diaktifkan, jadi
+        // tidak ada yang ditahan. `php dapur periksa` melaporkan keadaan ini.
+        if (! $this->dua->siap()) {
+            return false;
+        }
+        if ($this->dua->aktif($user->id)) {
+            $sesi->simpan(self::SESI_DUA_LANGKAH, true);
+
+            return false;
+        }
+
+        $jalur = $request->getUri()->getPath();
+
+        return ! in_array($jalur, [$this->pintu->alamatPengaturan(), $this->pintu->alamatKeluar()], true)
+            && ! str_starts_with($jalur, $this->pintu->rute('/foto/'));
     }
 
     /**
