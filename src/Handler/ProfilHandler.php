@@ -6,17 +6,21 @@ namespace AdeMS\Dapur\User\Handler;
 
 use AdeMS\Dapur\Email\GagalKirim;
 use AdeMS\Dapur\User\AturanKataSandi;
+use AdeMS\Dapur\User\Autentikasi;
 use AdeMS\Dapur\User\BatasanDomain;
 use AdeMS\Dapur\User\DaftarLokasi;
 use AdeMS\Dapur\User\DaftarUser;
+use AdeMS\Dapur\User\DuaLangkah;
 use AdeMS\Dapur\User\FotoUser;
 use AdeMS\Dapur\User\PenyimpanFoto;
 use AdeMS\Dapur\User\GabungAkun;
 use AdeMS\Dapur\User\Identitas;
 use AdeMS\Dapur\User\IngatPerangkat;
 use AdeMS\Dapur\User\Konteks;
+use AdeMS\Dapur\User\KodeQr;
 use AdeMS\Dapur\User\Middleware\WajibMasukMiddleware;
 use AdeMS\Dapur\User\PembatasPercobaan;
+use AdeMS\Dapur\User\Pengaturan;
 use AdeMS\Dapur\User\PengaturanUser;
 use AdeMS\Dapur\User\PenyajiHalaman;
 use AdeMS\Dapur\User\Perangkat;
@@ -28,6 +32,7 @@ use AdeMS\Dapur\User\Sesi;
 use AdeMS\Dapur\User\SuratUser;
 use AdeMS\Dapur\User\TokenCsrf;
 use AdeMS\Dapur\User\TokenUser;
+use AdeMS\Dapur\User\Totp;
 use AdeMS\Dapur\User\User;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -64,6 +69,15 @@ final class ProfilHandler implements RequestHandlerInterface
     /** Pesan berhasil yang ditampilkan sekali setelah pengalihan. */
     public const SESI_PESAN = 'user.pesan';
 
+    /** Rahasia verifikasi dua langkah yang sedang dipasang, sebelum dikonfirmasi dengan kode: [rahasia, waktu]. */
+    public const SESI_DL_BARU = 'user.dl_baru';
+
+    /** Kode cadangan yang baru dibuat, untuk ditampilkan satu kali di halaman berikutnya. */
+    public const SESI_DL_CADANGAN = 'user.dl_cadangan';
+
+    /** Rahasia yang sedang dipasang harus dikonfirmasi dalam waktu ini. */
+    private const DL_BATAS_PASANG = 900;
+
     /** Jumlah baris awal di tab Riwayat masuk. */
     public const JUMLAH_RIWAYAT = 20;
 
@@ -78,7 +92,7 @@ final class ProfilHandler implements RequestHandlerInterface
     public const JUMLAH_MAKS    = 480;
 
     /** Tab di halaman Pengaturan & Privasi; bisa dibuka langsung lewat ?tab=... */
-    public const TAB_PENGATURAN = ['akun', 'profil', 'aktivitas', 'riwayat', 'perangkat', 'pengaturan'];
+    public const TAB_PENGATURAN = ['akun', 'profil', 'keamanan', 'aktivitas', 'riwayat', 'perangkat', 'pengaturan'];
 
     /** Nama tab lama di halaman Pengaturan & Privasi yang masih diterima: lama => baru. */
     private const TAB_PENGATURAN_LAMA = ['konfigurasi' => 'pengaturan'];
@@ -93,6 +107,7 @@ final class ProfilHandler implements RequestHandlerInterface
             'nama', 'sandi', 'email', 'tambah_email', 'utama_email', 'hapus_email', 'email_website',
             'foto', 'hapus_foto', 'pakai_foto', 'buang_foto', 'status', 'tentang', 'nama_website', 'gabung_akun',
             'lupakan_perangkat', 'lupakan_semua_perangkat', 'format_jam', 'tampil_sesama',
+            'dl_mulai', 'dl_aktifkan', 'dl_batal', 'dl_matikan', 'dl_cadangan',
         ],
     ];
 
@@ -133,6 +148,10 @@ final class ProfilHandler implements RequestHandlerInterface
         private readonly ?IngatPerangkat $ingat = null,
         /** Pilihan format jam akun (2.11); null = pilihan tidak ditampilkan. */
         private readonly ?PengaturanUser $pengaturanUser = null,
+        /** Verifikasi dua langkah (2.19); null = tab Keamanan tidak ditampilkan. */
+        private readonly ?DuaLangkah $dua = null,
+        /** Kebijakan wajib dua langkah website ini (Pengaturan::wajibDuaLangkah). */
+        private readonly ?Pengaturan $atur = null,
     ) {
         if (! isset(self::AKSI[$jenis])) {
             throw new \InvalidArgumentException("Jenis halaman tidak dikenal: {$jenis}");
@@ -212,6 +231,11 @@ final class ProfilHandler implements RequestHandlerInterface
             'format_jam'    => $this->simpanFormatJam($request, $user, $sesi, $isi),
             'tampil_sesama' => $this->simpanTampilSesama($request, $user, $sesi, $isi),
             'lupakan_perangkat', 'lupakan_semua_perangkat' => $this->lupakanPerangkat($request, $user, $sesi, $isi, $aksi === 'lupakan_semua_perangkat'),
+            'dl_mulai'    => $this->dlMulai($request, $user, $sesi, $isi),
+            'dl_aktifkan' => $this->dlAktifkan($request, $user, $sesi, $isi),
+            'dl_batal'    => $this->dlBatal($sesi),
+            'dl_matikan'  => $this->dlMatikan($request, $user, $sesi, $isi),
+            'dl_cadangan' => $this->dlCadangan($request, $user, $sesi, $isi),
             default => $this->galat($request, $user, null, 'Permintaan tidak dikenal.', 400),
         };
     }
@@ -1232,7 +1256,7 @@ final class ProfilHandler implements RequestHandlerInterface
     ): ResponseInterface {
         // Semua form ada di tab Akun Saya; form sandi dan email ada di popup, yang langsung terbuka lagi bersama
         // pesannya (lihat template).
-        $tab = in_array($bagian, self::BAGIAN_PROFIL, true) ? 'profil' : 'akun';
+        $tab = in_array($bagian, self::BAGIAN_PROFIL, true) ? 'profil' : (str_starts_with((string) $bagian, 'dl_') ? 'keamanan' : 'akun');
 
         return $this->halaman($request, $user, $data + ['galat' => $pesan, 'galatBagian' => $bagian, 'tab' => $tab], $status);
     }
@@ -1281,6 +1305,7 @@ final class ProfilHandler implements RequestHandlerInterface
             'gabungAkun' => $this->dataGabung($user, is_array($data['gabungForm'] ?? null) ? $data['gabungForm'] : []),
             'bisaIngat'      => $this->ingat?->tersedia() ?? false,
             'perangkatIngat' => $this->perangkatIngat($request, $user),
+            'duaLangkah'     => $this->dataDuaLangkah($request, $user),
         ]), $status);
     }
 
@@ -1351,6 +1376,218 @@ final class ProfilHandler implements RequestHandlerInterface
         $sesi->hapus(WajibMasukMiddleware::SESI_INGAT_SENTUH);
 
         return $alih->withAddedHeader('Set-Cookie', IngatPerangkat::headerCookie('', 0, $request->getUri()->getScheme() === 'https'));
+    }
+
+    /**
+     * Data tab Keamanan (verifikasi dua langkah), atau null bila fiturnya tidak ada di pemasangan ini.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function dataDuaLangkah(ServerRequestInterface $request, User $user): ?array
+    {
+        if ($this->dua === null || ! $this->dua->tersedia()) {
+            return null;
+        }
+
+        $sesi   = $request->getAttribute(Sesi::class);
+        $status = $this->dua->status($user->id);
+        $data   = [
+            // Tanpa kunci di pengaturan server, fitur ini belum bisa dipakai siapa pun.
+            'siap'     => $this->dua->siap(),
+            'aktif'    => $status['aktif'],
+            'sejak'    => $status['sejak'],
+            'cadangan' => $status['cadangan'],
+            'jumlahCadangan' => DuaLangkah::JUMLAH_CADANGAN,
+            'wajib'    => $this->atur?->wajibDuaLangkah($request->getAttribute(WajibMasukMiddleware::ATRIBUT_PERAN)) ?? false,
+            'baru'     => null,
+            'kodeBaru' => null,
+        ];
+        if (! $sesi instanceof Sesi) {
+            return $data;
+        }
+
+        // Kode cadangan yang baru dibuat hanya ditampilkan sekali.
+        $kode = $sesi->ambil(self::SESI_DL_CADANGAN);
+        $sesi->hapus(self::SESI_DL_CADANGAN);
+        if (is_array($kode) && $kode !== []) {
+            $data['kodeBaru'] = array_values(array_filter($kode, 'is_string'));
+        }
+
+        $rahasia = $this->dlRahasiaBaru($sesi);
+        if ($rahasia !== null && ! $status['aktif']) {
+            $alamat       = Totp::alamat($rahasia, $user->email, $this->namaWebsite);
+            $data['baru'] = ['kunci' => Totp::tampil($rahasia), 'qr' => KodeQr::svg($alamat), 'alamat' => $alamat];
+        }
+
+        return $data;
+    }
+
+    /** Rahasia yang sedang dipasang di session ini, selama belum terlalu lama. */
+    private function dlRahasiaBaru(Sesi $sesi): ?string
+    {
+        $baru = $sesi->ambil(self::SESI_DL_BARU);
+        if (is_array($baru) && is_string($baru['rahasia'] ?? null) && is_int($baru['waktu'] ?? null) && time() - $baru['waktu'] <= self::DL_BATAS_PASANG) {
+            return $baru['rahasia'];
+        }
+        $sesi->hapus(self::SESI_DL_BARU);
+
+        return null;
+    }
+
+    /** Fitur dua langkah belum bisa dipakai: jawaban galatnya, atau null bila siap. */
+    private function dlBelumSiap(ServerRequestInterface $request, User $user, string $bagian): ?ResponseInterface
+    {
+        return $this->dua !== null && $this->dua->siap()
+            ? null
+            : $this->galat($request, $user, $bagian, 'Verifikasi dua langkah belum disiapkan di server ini.', 503);
+    }
+
+    /**
+     * Memeriksa kata sandi sekarang untuk tindakan keamanan. Salah kata sandi dihitung seperti login gagal.
+     *
+     * @param array<mixed> $isi
+     * @return ResponseInterface|null jawaban galat, atau null bila benar
+     */
+    private function dlSandiSalah(ServerRequestInterface $request, User $user, array $isi, string $bagian): ?ResponseInterface
+    {
+        $ip    = (string) ($request->getServerParams()['REMOTE_ADDR'] ?? '');
+        $sandi = is_string($isi['sandi'] ?? null) ? $isi['sandi'] : '';
+
+        if ($this->pembatas->terkunci($user->email, $ip)) {
+            return $this->galat($request, $user, $bagian, 'Terlalu banyak percobaan. Silakan coba lagi nanti.', 429);
+        }
+        if ($sandi === '' || strlen($sandi) > self::PANJANG_SANDI_MAKS || ! password_verify($sandi, $user->kataSandi)) {
+            $this->pembatas->catat($user->email, $ip);
+
+            return $this->galat($request, $user, $bagian, 'Kata sandi salah.', 422);
+        }
+        $this->pembatas->bersihkan($user->email, $ip);
+
+        return null;
+    }
+
+    /** Langkah 1 mengaktifkan: kata sandi benar, lalu rahasia baru disiapkan di session untuk dipindai. */
+    private function dlMulai(ServerRequestInterface $request, User $user, Sesi $sesi, array $isi): ResponseInterface
+    {
+        if (($galat = $this->dlBelumSiap($request, $user, 'dl_mulai') ?? $this->dlSandiSalah($request, $user, $isi, 'dl_mulai')) !== null) {
+            return $galat;
+        }
+        if ($this->dua->aktif($user->id)) {
+            return $this->galat($request, $user, 'dl_mulai', 'Verifikasi dua langkah sudah aktif.', 409);
+        }
+
+        $sesi->simpan(self::SESI_DL_BARU, ['rahasia' => Totp::rahasiaBaru(), 'waktu' => time()]);
+
+        return new RedirectResponse($this->alamatPengaturan('keamanan'));
+    }
+
+    /** Langkah 2 mengaktifkan: kode dari aplikasi membuktikan pemindaian berhasil. */
+    private function dlAktifkan(ServerRequestInterface $request, User $user, Sesi $sesi, array $isi): ResponseInterface
+    {
+        if (($galat = $this->dlBelumSiap($request, $user, 'dl_aktifkan')) !== null) {
+            return $galat;
+        }
+
+        $rahasia = $this->dlRahasiaBaru($sesi);
+        if ($rahasia === null) {
+            return $this->galat($request, $user, 'dl_mulai', 'Waktu memasang sudah habis. Silakan mulai lagi.', 410);
+        }
+
+        $kode = $this->dua->aktifkan($user->id, $rahasia, is_string($isi['kode'] ?? null) ? substr($isi['kode'], 0, 20) : '');
+        if ($kode === null) {
+            return $this->galat($request, $user, 'dl_aktifkan', 'Kode salah. Periksa kode terbaru di aplikasi, lalu coba lagi.', 422);
+        }
+
+        $sesi->hapus(self::SESI_DL_BARU);
+        $sesi->simpan(self::SESI_DL_CADANGAN, $kode);
+        $sesi->simpan(WajibMasukMiddleware::SESI_DUA_LANGKAH, true);
+        $sesi->simpan(self::SESI_PESAN, 'Verifikasi dua langkah aktif. Simpan kode cadangan di bawah ini di tempat yang aman.');
+        $this->dlCatat($request, $user, RiwayatAkun::DUA_LANGKAH_AKTIF, 'Verifikasi dua langkah diaktifkan', SuratUser::KEAMANAN_AKTIF);
+
+        return new RedirectResponse($this->alamatPengaturan('keamanan'));
+    }
+
+    private function dlBatal(Sesi $sesi): ResponseInterface
+    {
+        $sesi->hapus(self::SESI_DL_BARU);
+
+        return new RedirectResponse($this->alamatPengaturan('keamanan'));
+    }
+
+    /** Mematikan butuh kata sandi dan satu kode. Semua perangkat yang diingat ikut dilupakan. */
+    private function dlMatikan(ServerRequestInterface $request, User $user, Sesi $sesi, array $isi): ResponseInterface
+    {
+        if (($galat = $this->dlBelumSiap($request, $user, 'dl_matikan') ?? $this->dlSandiSalah($request, $user, $isi, 'dl_matikan')) !== null) {
+            return $galat;
+        }
+        if (! $this->dua->aktif($user->id)) {
+            return $this->galat($request, $user, 'dl_matikan', 'Verifikasi dua langkah tidak sedang aktif.', 409);
+        }
+
+        // Salah kode dihitung dengan pembatas yang sama seperti di halaman masuk.
+        $ip    = (string) ($request->getServerParams()['REMOTE_ADDR'] ?? '');
+        $kunci = Autentikasi::kunciKode($user->id);
+        if ($this->pembatas->terkunci($kunci, $ip)) {
+            return $this->galat($request, $user, 'dl_matikan', 'Terlalu banyak percobaan. Silakan coba lagi nanti.', 429);
+        }
+        if ($this->dua->periksa($user->id, is_string($isi['kode'] ?? null) ? substr($isi['kode'], 0, 40) : '') === null) {
+            $this->pembatas->catat($kunci, $ip);
+
+            return $this->galat($request, $user, 'dl_matikan', 'Kode salah.', 422);
+        }
+        $this->pembatas->bersihkan($kunci, $ip);
+
+        $this->dua->matikan($user->id);
+        $sesi->hapus(WajibMasukMiddleware::SESI_DUA_LANGKAH);
+        $sesi->simpan(self::SESI_PESAN, 'Verifikasi dua langkah dimatikan. Semua perangkat yang diingat sudah dilupakan.');
+        $this->dlCatat($request, $user, RiwayatAkun::DUA_LANGKAH_MATI, 'Verifikasi dua langkah dimatikan', SuratUser::KEAMANAN_MATI);
+
+        $alih = new RedirectResponse($this->alamatPengaturan('keamanan'));
+        if ($this->ingat === null || ! $this->ingat->tersedia()) {
+            return $alih;
+        }
+
+        $this->ingat->lupakanSemua($user->id);
+        if (! is_string($sesi->ambil(WajibMasukMiddleware::SESI_INGAT))) {
+            return $alih;
+        }
+        // Perangkat ini ikut dilupakan: session yang berjalan tetap berlaku, cookie "Ingat saya" dihapus.
+        $sesi->hapus(WajibMasukMiddleware::SESI_INGAT);
+        $sesi->hapus(WajibMasukMiddleware::SESI_INGAT_SENTUH);
+
+        return $alih->withAddedHeader('Set-Cookie', IngatPerangkat::headerCookie('', 0, $request->getUri()->getScheme() === 'https'));
+    }
+
+    /** Membuat ulang kode cadangan; yang lama tidak berlaku lagi. */
+    private function dlCadangan(ServerRequestInterface $request, User $user, Sesi $sesi, array $isi): ResponseInterface
+    {
+        if (($galat = $this->dlBelumSiap($request, $user, 'dl_cadangan') ?? $this->dlSandiSalah($request, $user, $isi, 'dl_cadangan')) !== null) {
+            return $galat;
+        }
+        if (! $this->dua->aktif($user->id)) {
+            return $this->galat($request, $user, 'dl_cadangan', 'Verifikasi dua langkah tidak sedang aktif.', 409);
+        }
+
+        $sesi->simpan(self::SESI_DL_CADANGAN, $this->dua->buatCadangan($user->id));
+        $sesi->simpan(self::SESI_PESAN, 'Kode cadangan baru sudah dibuat. Kode yang lama tidak berlaku lagi.');
+        $this->dlCatat($request, $user, RiwayatAkun::KODE_CADANGAN, 'Kode cadangan dibuat ulang', SuratUser::KEAMANAN_CADANGAN_BARU);
+
+        return new RedirectResponse($this->alamatPengaturan('keamanan'));
+    }
+
+    /** Mencatat perubahan keamanan di riwayat akun dan mengabari pemiliknya. Keduanya tidak boleh menggagalkan tindakan. */
+    private function dlCatat(ServerRequestInterface $request, User $user, string $peristiwa, string $keterangan, string $kabar): void
+    {
+        try {
+            if ($this->riwayatAkun?->tersedia()) {
+                $this->catatAkun($request, $user, $peristiwa, $keterangan);
+            }
+            if ($this->surat !== null && $this->surat->aktif()) {
+                $this->surat->kirimKabarKeamanan($user, $kabar, $this->namaWebsite);
+            }
+        } catch (\Throwable $e) {
+            error_log('dapur-user: catatan atau kabar keamanan gagal: ' . $e->getMessage());
+        }
     }
 
     /**
