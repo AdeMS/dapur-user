@@ -1,0 +1,57 @@
+<?php
+/**
+ * Langkah kedua login: kode dari aplikasi autentikator, atau kode cadangan.
+ *
+ * @var string|null $pesan    pesan kesalahan
+ * @var bool $cadangan        true = form kode cadangan
+ * @var string $alamatKode
+ * @var string $alamatMasuk
+ * @var string $tokenCsrf
+ * @var string $fieldCsrf
+ */
+$this->headTitle('Kode Verifikasi');
+$cadangan = (bool) ($this->cadangan ?? false);
+?>
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-12 col-sm-9 col-md-6 col-lg-4">
+            <div class="card shadow-sm">
+                <div class="card-body p-4">
+                    <h1 class="h4 mb-2"><i class="bi bi-shield-lock me-1" aria-hidden="true"></i> Kode Verifikasi</h1>
+                    <p class="text-secondary">
+                        <?= $cadangan
+                            ? 'Tulis salah satu kode cadangan Anda. Tiap kode hanya bisa dipakai satu kali.'
+                            : 'Buka aplikasi autentikator di HP Anda, lalu tulis kode enam angka yang tampil untuk website ini.' ?>
+                    </p>
+<?php if ($this->pesan) : ?>
+                    <div class="alert alert-danger" role="alert"><?= $this->escapeHtml($this->pesan) ?></div>
+<?php endif ?>
+                    <form method="post" action="<?= $this->escapeHtmlAttr($this->alamatKode) ?>" autocomplete="off">
+                        <input type="hidden" name="<?= $this->escapeHtmlAttr($this->fieldCsrf) ?>" value="<?= $this->escapeHtmlAttr($this->tokenCsrf) ?>">
+<?php if ($cadangan) : ?>
+                        <input type="hidden" name="cara" value="cadangan">
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold" for="kode">Kode cadangan</label>
+                            <input class="form-control font-monospace" id="kode" name="kode" type="text" required autofocus maxlength="20" placeholder="xxxx-xxxx" autocapitalize="none" spellcheck="false">
+                        </div>
+<?php else : ?>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold" for="kode">Kode enam angka</label>
+                            <input class="form-control form-control-lg font-monospace text-center" id="kode" name="kode" type="text" required autofocus maxlength="12" inputmode="numeric" pattern="[0-9 ]*" autocomplete="one-time-code" placeholder="000000">
+                        </div>
+<?php endif ?>
+                        <button type="submit" class="btn btn-success w-100 fw-semibold">Lanjutkan</button>
+                    </form>
+                    <p class="text-center mt-3 mb-1">
+<?php if ($cadangan) : ?>
+                        <a href="<?= $this->escapeHtmlAttr($this->alamatKode) ?>">Pakai kode dari aplikasi</a>
+<?php else : ?>
+                        <a href="<?= $this->escapeHtmlAttr($this->alamatKode) ?>?cara=cadangan">HP tidak ada? Pakai kode cadangan</a>
+<?php endif ?>
+                    </p>
+                    <p class="text-center small mb-0"><a class="link-secondary" href="<?= $this->escapeHtmlAttr($this->alamatMasuk) ?>">Masuk dengan akun lain</a></p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
