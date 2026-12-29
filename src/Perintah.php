@@ -35,6 +35,9 @@ final class Perintah
         private readonly ?\DateTimeZone $zonaWaktu = null,
         private readonly ?RiwayatAkun $riwayatAkun = null,
         private readonly ?GabungAkun $gabung = null,
+        /** Verifikasi dua langkah (2.19); hanya tabelnya yang dipakai, jadi tidak perlu kunci enkripsi. */
+        private readonly ?DuaLangkah $dua = null,
+        private readonly ?IngatPerangkat $ingat = null,
     ) {
     }
 
@@ -55,6 +58,7 @@ final class Perintah
             'riwayat-akun' => $this->tampilkanRiwayatAkun($utama[1] ?? null, $this->opsi($argumen, 'jumlah')),
             'daftar-email' => $this->daftarEmail($utama[1] ?? ''),
             'tambah-email' => $this->tambahEmail($utama[1] ?? '', $utama[2] ?? ''),
+            'atur-ulang-dua-langkah' => $this->aturUlangDuaLangkah($utama[1] ?? ''),
             'gabung-akun'  => $this->gabungAkun($utama[1] ?? '', $utama[2] ?? '', in_array('--ya', $argumen, true)),
             default        => $this->bantuan(($utama[0] ?? '') === '' ? 0 : 1),
         };
@@ -155,6 +159,34 @@ final class Perintah
         }
 
         $this->simpanSandi($user, $sandi);
+
+        return 0;
+    }
+
+    /**
+     * Mematikan verifikasi dua langkah sebuah akun yang kehilangan HP dan kode cadangannya, misalnya admin super
+     * terakhir yang terkunci. Akun itu lalu masuk dengan kata sandi saja sampai mengaktifkannya lagi.
+     */
+    private function aturUlangDuaLangkah(string $email): int
+    {
+        $user = $email !== '' ? $this->user->cariEmail($email) : null;
+        if ($user === null) {
+            return $this->gagal('User tidak ditemukan. Pemakaian: dapur-user atur-ulang-dua-langkah <email>');
+        }
+        if ($this->dua === null || ! $this->dua->tersedia()) {
+            return $this->gagal('Tabel verifikasi dua langkah belum dipasang. Jalankan "php dapur pasang" dari folder inti Dapur.');
+        }
+        if (! $this->dua->matikan($user->id)) {
+            printf('%s tidak memakai verifikasi dua langkah.%s', $user->email, PHP_EOL);
+
+            return 0;
+        }
+
+        if ($this->ingat !== null && $this->ingat->tersedia()) {
+            $this->ingat->lupakanSemua($user->id);
+        }
+        $this->catatAkun(RiwayatAkun::DUA_LANGKAH_ULANG, $user->id, 'Verifikasi dua langkah diatur ulang');
+        printf('Verifikasi dua langkah %s sudah diatur ulang. Akun itu kini masuk dengan kata sandi saja.%s', $user->email, PHP_EOL);
 
         return 0;
     }
@@ -544,6 +576,8 @@ final class Perintah
               riwayat-akun [<email>]          Menampilkan perubahan akun di lingkup ini, atau pada satu user
               daftar-email <email>            Menampilkan semua email satu akun
               tambah-email <email> <baru>     Menambahkan email ke akun tanpa tautan konfirmasi
+              atur-ulang-dua-langkah <email>  Mematikan verifikasi dua langkah akun yang kehilangan HP dan kode
+                                              cadangannya
               gabung-akun <tetap> <tutup>     Menggabungkan akun <tutup> ke akun <tetap> (tidak bisa dibatalkan;
                                               --ya untuk menjalankan tanpa pertanyaan)
 
