@@ -1,0 +1,172 @@
+<?php
+/**
+ * Isi tab Keamanan di Pengaturan & Privasi: verifikasi dua langkah.
+ *
+ * @var array<string, mixed> $dl   data dari ProfilHandler::dataDuaLangkah (+ 'sejakTeks')
+ * @var string|null $galat
+ * @var string|null $galatBagian   dl_mulai, dl_aktifkan, dl_matikan, dl_cadangan
+ * @var string $alamatPengaturan
+ * @var string $tokenCsrf
+ * @var string $fieldCsrf
+ */
+$dl      = $this->dl;
+$aksi    = $this->escapeHtmlAttr($this->alamatPengaturan);
+$csrf    = '<input type="hidden" name="' . $this->escapeHtmlAttr($this->fieldCsrf) . '" value="' . $this->escapeHtmlAttr($this->tokenCsrf) . '">';
+$galatDi = fn (string $bagian): bool => $this->galat && $this->galatBagian === $bagian;
+$galat   = fn (string $bagian): string => $galatDi($bagian) ? '<div class="alert alert-danger" role="alert">' . $this->escapeHtml($this->galat) . '</div>' : '';
+$sandi   = fn (string $id): string => '<div class="mb-3"><label class="form-label" for="' . $id . '">Kata sandi Anda</label>'
+    . '<input class="form-control" id="' . $id . '" name="sandi" type="password" autocomplete="current-password" required></div>';
+?>
+<style>
+    .user-dl-qr { display: inline-block; background: #fff; padding: .5rem; border-radius: .5rem; border: 1px solid var(--bs-border-color); line-height: 0; }
+    .user-dl-qr svg { width: 11rem; height: 11rem; display: block; }
+    .user-dl-kunci { font-family: var(--bs-font-monospace); letter-spacing: .05em; word-break: break-all; }
+    .user-dl-kode { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .25rem 1.5rem; font-family: var(--bs-font-monospace); font-size: 1.05rem; max-width: 20rem; }
+    .user-dl-langkah > li { margin-bottom: 1rem; }
+</style>
+<h2 class="h5">Keamanan</h2>
+<p class="small text-body-secondary mb-3">Verifikasi dua langkah menambah satu syarat saat masuk: sesudah kata sandi, Anda menulis kode enam angka dari aplikasi autentikator di HP. Orang yang hanya tahu kata sandi Anda tidak bisa masuk.</p>
+
+<?php if (! $dl['siap']) : ?>
+<div class="alert alert-secondary mb-0" role="status">
+    <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
+    Verifikasi dua langkah belum disiapkan di server ini. Pengelola server perlu mengisi kuncinya lebih dulu.
+</div>
+
+<?php elseif ($dl['aktif']) : ?>
+<p class="mb-3">
+    <span class="badge text-bg-success"><i class="bi bi-shield-check me-1" aria-hidden="true"></i>Aktif</span>
+    <?php if ($dl['sejakTeks'] ?? '') : ?><span class="small text-body-secondary ms-1">sejak <?= $this->escapeHtml($dl['sejakTeks']) ?></span><?php endif ?>
+</p>
+
+<?php if ($dl['kodeBaru']) : ?>
+<div class="alert alert-warning" role="status">
+    <p class="fw-semibold mb-2"><i class="bi bi-key me-1" aria-hidden="true"></i>Kode cadangan Anda</p>
+    <p class="small mb-3">Simpan di tempat yang aman, terpisah dari HP Anda. Tiap kode hanya bisa dipakai satu kali, saat HP tidak ada. <strong>Kode ini hanya ditampilkan sekali ini.</strong></p>
+    <div class="user-dl-kode mb-3" id="userDlKode">
+<?php foreach ($dl['kodeBaru'] as $k) : ?>
+        <span><?= $this->escapeHtml($k) ?></span>
+<?php endforeach ?>
+    </div>
+    <button type="button" class="btn btn-sm btn-outline-dark" data-dl-salin="#userDlKode"><i class="bi bi-clipboard me-1" aria-hidden="true"></i>Salin</button>
+    <button type="button" class="btn btn-sm btn-outline-dark" data-dl-unduh="#userDlKode"><i class="bi bi-download me-1" aria-hidden="true"></i>Unduh</button>
+</div>
+<?php endif ?>
+
+<section class="border rounded p-3 mb-3">
+    <h3 class="h6">Kode cadangan</h3>
+    <p class="small text-body-secondary">Tersisa <strong><?= (int) $dl['cadangan'] ?></strong> dari <?= (int) $dl['jumlahCadangan'] ?> kode. Bila hampir habis atau daftarnya hilang, buat yang baru; kode lama langsung tidak berlaku.</p>
+<?php if ((int) $dl['cadangan'] <= 3) : ?>
+    <p class="small text-warning-emphasis"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Kode cadangan Anda hampir habis.</p>
+<?php endif ?>
+    <?= $galat('dl_cadangan') ?>
+    <button class="btn btn-sm btn-outline-secondary<?= $galatDi('dl_cadangan') ? ' d-none' : '' ?>" type="button" data-bs-toggle="collapse" data-bs-target="#userDlCadangan" aria-expanded="false" aria-controls="userDlCadangan">Buat ulang kode cadangan</button>
+    <div class="collapse<?= $galatDi('dl_cadangan') ? ' show' : '' ?> mt-2" id="userDlCadangan">
+        <form method="post" action="<?= $aksi ?>" style="max-width: 22rem">
+            <?= $csrf ?>
+            <input type="hidden" name="aksi" value="dl_cadangan">
+            <?= $sandi('userDlSandiCadangan') ?>
+            <button type="submit" class="btn btn-success">Buat kode baru</button>
+        </form>
+    </div>
+</section>
+
+<section class="border rounded p-3">
+    <h3 class="h6">Mematikan</h3>
+<?php if ($dl['wajib']) : ?>
+    <p class="small text-body-secondary">Website ini mewajibkan verifikasi dua langkah untuk akun Anda. Bila dimatikan, misalnya untuk pindah ke HP baru, Anda akan langsung diminta mengaktifkannya lagi.</p>
+<?php else : ?>
+    <p class="small text-body-secondary">Sesudah dimatikan, akun Anda hanya dijaga kata sandi. Semua perangkat yang diingat ikut dilupakan.</p>
+<?php endif ?>
+    <?= $galat('dl_matikan') ?>
+    <button class="btn btn-sm btn-outline-danger<?= $galatDi('dl_matikan') ? ' d-none' : '' ?>" type="button" data-bs-toggle="collapse" data-bs-target="#userDlMatikan" aria-expanded="false" aria-controls="userDlMatikan">Matikan verifikasi dua langkah</button>
+    <div class="collapse<?= $galatDi('dl_matikan') ? ' show' : '' ?> mt-2" id="userDlMatikan">
+        <form method="post" action="<?= $aksi ?>" style="max-width: 22rem" autocomplete="off">
+            <?= $csrf ?>
+            <input type="hidden" name="aksi" value="dl_matikan">
+            <?= $sandi('userDlSandiMatikan') ?>
+            <div class="mb-3">
+                <label class="form-label" for="userDlKodeMatikan">Kode dari aplikasi, atau kode cadangan</label>
+                <input class="form-control font-monospace" id="userDlKodeMatikan" name="kode" type="text" required maxlength="20" autocomplete="one-time-code" autocapitalize="none" spellcheck="false">
+            </div>
+            <button type="submit" class="btn btn-danger">Matikan</button>
+        </form>
+    </div>
+</section>
+
+<?php elseif ($dl['baru']) : ?>
+<?= $galat('dl_aktifkan') ?>
+<ol class="user-dl-langkah ps-3">
+    <li>
+        <strong>Pasang aplikasi autentikator</strong> di HP Anda bila belum ada, misalnya Google Authenticator, Microsoft Authenticator, Aegis, atau 2FAS.
+    </li>
+    <li>
+        <strong>Pindai kode QR ini</strong> dari aplikasi tersebut.
+<?php if ($dl['baru']['qr']) : ?>
+        <div class="mt-2"><span class="user-dl-qr" role="img" aria-label="Kode QR untuk aplikasi autentikator"><?= $dl['baru']['qr'] ?></span></div>
+<?php endif ?>
+        <p class="small text-body-secondary mt-2 mb-1"><?= $dl['baru']['qr'] ? 'Tidak bisa memindai? Ketik kunci ini di aplikasi (pilih "berbasis waktu"):' : 'Ketik kunci ini di aplikasi (pilih "berbasis waktu"):' ?></p>
+        <p class="mb-1"><span class="user-dl-kunci" id="userDlKunci"><?= $this->escapeHtml($dl['baru']['kunci']) ?></span></p>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-dl-salin="#userDlKunci"><i class="bi bi-clipboard me-1" aria-hidden="true"></i>Salin kunci</button>
+    </li>
+    <li>
+        <strong>Tulis kode enam angka</strong> yang kini tampil di aplikasi.
+        <form method="post" action="<?= $aksi ?>" class="mt-2" style="max-width: 16rem" autocomplete="off">
+            <?= $csrf ?>
+            <input type="hidden" name="aksi" value="dl_aktifkan">
+            <label class="visually-hidden" for="userDlKodeBaru">Kode enam angka</label>
+            <input class="form-control form-control-lg font-monospace text-center mb-2" id="userDlKodeBaru" name="kode" type="text" required maxlength="12" inputmode="numeric" pattern="[0-9 ]*" autocomplete="one-time-code" placeholder="000000">
+            <button type="submit" class="btn btn-success w-100">Aktifkan</button>
+        </form>
+    </li>
+</ol>
+<form method="post" action="<?= $aksi ?>">
+    <?= $csrf ?>
+    <input type="hidden" name="aksi" value="dl_batal">
+    <button type="submit" class="btn btn-link btn-sm link-secondary p-0">Batal</button>
+</form>
+
+<?php else : ?>
+<p class="mb-3"><span class="badge text-bg-secondary">Belum aktif</span></p>
+<?php if ($dl['wajib']) : ?>
+<div class="alert alert-warning" role="status">
+    <i class="bi bi-shield-exclamation me-1" aria-hidden="true"></i>
+    Website ini mewajibkan verifikasi dua langkah untuk akun Anda. Aktifkan dulu untuk membuka halaman lain.
+</div>
+<?php endif ?>
+<p>Yang Anda butuhkan: HP dengan aplikasi autentikator. Pemasangannya sekitar dua menit, dan Anda akan mendapat kode cadangan untuk berjaga-jaga bila HP hilang.</p>
+<?= $galat('dl_mulai') ?>
+<form method="post" action="<?= $aksi ?>" style="max-width: 22rem">
+    <?= $csrf ?>
+    <input type="hidden" name="aksi" value="dl_mulai">
+    <?= $sandi('userDlSandiMulai') ?>
+    <button type="submit" class="btn btn-success"><i class="bi bi-shield-lock me-1" aria-hidden="true"></i>Aktifkan verifikasi dua langkah</button>
+</form>
+<?php endif ?>
+<script>
+    // Salin dan Unduh untuk kunci dan kode cadangan. Teks diambil dari halaman, tidak dikirim ke mana pun.
+    (function () {
+        const teks = (pemilih) => {
+            const el = document.querySelector(pemilih);
+            if (!el) { return ''; }
+            const butir = el.querySelectorAll('span');
+            return butir.length ? Array.from(butir, (s) => s.textContent.trim()).join('\n') : el.textContent.trim();
+        };
+        document.querySelectorAll('[data-dl-salin]').forEach((tombol) => tombol.addEventListener('click', async () => {
+            try {
+                await navigator.clipboard.writeText(teks(tombol.dataset.dlSalin));
+                const lama = tombol.innerHTML;
+                tombol.textContent = 'Tersalin';
+                setTimeout(() => { tombol.innerHTML = lama; }, 1500);
+            } catch (e) { /* tanpa izin papan klip: teksnya tetap bisa dipilih dengan tangan */ }
+        }));
+        document.querySelectorAll('[data-dl-unduh]').forEach((tombol) => tombol.addEventListener('click', () => {
+            const isi  = 'Kode cadangan verifikasi dua langkah\n' + location.host + '\n\n' + teks(tombol.dataset.dlUnduh) + '\n\nTiap kode hanya bisa dipakai satu kali.\n';
+            const a    = document.createElement('a');
+            a.href     = URL.createObjectURL(new Blob([isi], { type: 'text/plain' }));
+            a.download = 'kode-cadangan-' + location.host + '.txt';
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        }));
+    })();
+</script>
