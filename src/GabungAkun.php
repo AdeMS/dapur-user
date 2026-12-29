@@ -44,7 +44,7 @@ final class GabungAkun
     ];
 
     /** Tabel milik paket ini (tanpa awalan) yang sudah diurus kelas ini, atau memang dibuang bersama akun B. */
-    private const TABEL_SENDIRI = ['akses', 'email', 'riwayat', 'riwayatAkun', 'token', 'pengaturan', 'profil', 'ingat'];
+    private const TABEL_SENDIRI = ['akses', 'email', 'riwayat', 'riwayatAkun', 'token', 'pengaturan', 'profil', 'ingat', 'duaLangkah', 'kodeCadangan'];
 
     private readonly string $tUser;
     private readonly string $tAkses;
