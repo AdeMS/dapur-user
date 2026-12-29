@@ -11,6 +11,7 @@ use AdeMS\Dapur\User\Handler\FotoHandler;
 use AdeMS\Dapur\User\Handler\HalamanPublik;
 use AdeMS\Dapur\User\Handler\KelolaUserHandler;
 use AdeMS\Dapur\User\Handler\KeluarHandler;
+use AdeMS\Dapur\User\Handler\KodeMasukHandler;
 use AdeMS\Dapur\User\Handler\LokasiHandler;
 use AdeMS\Dapur\User\Handler\LupaSandiHandler;
 use AdeMS\Dapur\User\Handler\MasukHandler;
@@ -45,6 +46,7 @@ final class PabrikLayanan
             PengaturanUser::class => new PengaturanUser($c->get(Adapter::class), self::tabel($c)),
             TokenUser::class => new TokenUser($c->get(Adapter::class), self::tabel($c)),
             IngatPerangkat::class => new IngatPerangkat($c->get(Adapter::class), self::tabel($c)),
+            DuaLangkah::class => new DuaLangkah($c->get(Adapter::class), self::tabel($c), $c->get(Pengaturan::class)->kunciDuaLangkah),
             FotoUser::class => new FotoUser($c->get(Pengaturan::class)->folderFoto),
             GabungAkun::class => new GabungAkun(
                 $c->get(Adapter::class),
@@ -64,6 +66,7 @@ final class PabrikLayanan
                 $c->get(PembatasPercobaan::class),
                 $c->get(RiwayatMasuk::class),
                 $c->get(Pengaturan::class)->domainEmail,
+                self::duaLangkah($c),
             ),
             MulaiSesiMiddleware::class => new MulaiSesiMiddleware(Konteks::folderSesi()),
             default => throw new RuntimeException("Layanan user tidak dikenal: {$nama}"),
@@ -72,7 +75,7 @@ final class PabrikLayanan
 
     public static function wajibMasuk(ContainerInterface $c, Pintu $pintu): WajibMasukMiddleware
     {
-        return new WajibMasukMiddleware($c->get(DaftarUser::class), $pintu, self::ingat($c), $c->get(RiwayatMasuk::class), self::terapkanFormatJam($c));
+        return new WajibMasukMiddleware($c->get(DaftarUser::class), $pintu, self::ingat($c), $c->get(RiwayatMasuk::class), self::terapkanFormatJam($c), self::duaLangkah($c), $c->get(Pengaturan::class));
     }
 
     /**
@@ -102,6 +105,30 @@ final class PabrikLayanan
     public static function masuk(ContainerInterface $c, Pintu $pintu): MasukHandler
     {
         return new MasukHandler($c->get(Autentikasi::class), $c->get(TemplateRendererInterface::class), $pintu, $c->get(SuratUser::class), self::ingat($c));
+    }
+
+    /**
+     * Halaman kode verifikasi dua langkah (`<alamat dasar>/masuk/kode`, GET dan POST), di belakang
+     * MulaiSesiMiddleware saja: orangnya belum masuk.
+     */
+    public static function kodeMasuk(ContainerInterface $c, Pintu $pintu): KodeMasukHandler
+    {
+        return new KodeMasukHandler(
+            $c->get(Autentikasi::class),
+            $c->get(DaftarUser::class),
+            $c->get(DuaLangkah::class),
+            $c->get(TemplateRendererInterface::class),
+            $pintu,
+            self::ingat($c),
+            $c->get(SuratUser::class),
+            self::namaWebsite($c),
+        );
+    }
+
+    /** Layanan verifikasi dua langkah, atau null bila belum terdaftar di container (konfigurasi lama). */
+    public static function duaLangkah(ContainerInterface $c): ?DuaLangkah
+    {
+        return $c->has(DuaLangkah::class) ? $c->get(DuaLangkah::class) : null;
     }
 
     public static function keluar(ContainerInterface $c, Pintu $pintu): KeluarHandler
@@ -220,6 +247,8 @@ final class PabrikLayanan
             $c->get(GabungAkun::class),
             self::ingat($c),
             $c->get(PengaturanUser::class),
+            self::duaLangkah($c),
+            $c->get(Pengaturan::class),
         );
     }
 
@@ -252,6 +281,8 @@ final class PabrikLayanan
             self::namaWebsite($c),
             $c->get(Pengaturan::class)->domainEmail,
             $daftarWebsite,
+            self::duaLangkah($c),
+            self::ingat($c),
         );
     }
 
