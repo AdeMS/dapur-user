@@ -1,0 +1,38 @@
+<?php
+
+/**
+ * Contoh pengaturan verifikasi dua langkah (User Dapur AdeMS 2.19).
+ *
+ * Salin menjadi keamanan.local.php di folder yang sama, lalu isi kuncinya. Berkas ini sengaja dipisah dari
+ * user.local.php karena BERISI RAHASIA: batasi izinnya seperti database.local.php, misalnya
+ *
+ *     chgrp www-data config/autoload/keamanan.local.php
+ *     chmod 640 config/autoload/keamanan.local.php
+ *
+ * (ganti www-data dengan grup web server Anda). Sesudah mengubahnya, jalankan `php dapur periksa`, lalu hapus cache
+ * konfigurasi: composer clear-config-cache
+ */
+
+declare(strict_types=1);
+
+return [
+    'user' => [
+        // Kunci untuk mengenkripsi rahasia verifikasi dua langkah tiap akun: base64 dari 32 byte acak. Buat dengan
+        //
+        //     php -r 'echo base64_encode(random_bytes(32)), PHP_EOL;'
+        //
+        // Tanpa kunci ini, verifikasi dua langkah tidak tersedia. Taruh di pengaturan INTI supaya sama untuk semua
+        // website (akun dipakai bersama). SIMPAN SALINANNYA di tempat aman di luar server: bila kunci hilang atau
+        // diganti, semua orang yang sudah mengaktifkan harus diatur ulang
+        // (php vendor/bin/dapur-user atur-ulang-dua-langkah <email>) lalu mengaktifkannya lagi.
+        // 'kunci_dua_langkah' => '',
+
+        // Siapa yang WAJIB memakai verifikasi dua langkah di website ini:
+        //   'pilihan' (bawaan)  tiap orang memutuskan sendiri
+        //   'admin'             wajib untuk Admin Super dan Admin Website
+        //   'semua'             wajib untuk semua akun
+        // Yang wajib tetapi belum mengaktifkan tetap bisa masuk, lalu diarahkan ke halaman pengaktifan. Boleh berbeda
+        // tiap website: tulis di config/autoload milik website itu.
+        // 'dua_langkah' => 'pilihan',
+    ],
+];
