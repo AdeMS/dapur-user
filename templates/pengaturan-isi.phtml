@@ -129,7 +129,9 @@ $bisaEmail = $this->bisaGantiEmail ?? false;
 $riwayat   = $this->riwayat ?? [];
 $aktivitas = $this->aktivitas ?? [];
 $aksi      = $this->escapeHtmlAttr($this->alamatPengaturan);
-$tabs      = ['akun' => 'Akun Saya'] + (($this->profilTersedia ?? false) ? ['profil' => 'Profil'] : []) + ['aktivitas' => 'Aktivitas', 'riwayat' => 'Riwayat masuk']
+$duaLangkah = is_array($this->duaLangkah ?? null) ? $this->duaLangkah : null;
+$tabs      = ['akun' => 'Akun Saya'] + (($this->profilTersedia ?? false) ? ['profil' => 'Profil'] : [])
+    + ($duaLangkah !== null ? ['keamanan' => 'Keamanan'] : []) + ['aktivitas' => 'Aktivitas', 'riwayat' => 'Riwayat masuk']
     + (($this->bisaIngat ?? false) ? ['perangkat' => 'Perangkat diingat'] : [])
     + (($this->formatJam ?? null) !== null ? ['pengaturan' => 'Pengaturan'] : []);
 $perangkatIngat = $this->perangkatIngat ?? [];
@@ -564,6 +566,18 @@ $gabungTampil = $gabungAkun !== null && ($gabungAkun['tersedia'] || $gabungAkun[
                         </div>
                     </form>
                 </section>
+            </div>
+<?php endif ?>
+<?php if ($duaLangkah !== null) : ?>
+            <div class="tab-pane fade<?= $tab === 'keamanan' ? ' show active' : '' ?>" id="pengaturan-keamanan" role="tabpanel" aria-labelledby="pengaturan-tab-keamanan" tabindex="0">
+                <?= $this->partial('user::pengaturan-keamanan', [
+                    'dl'               => $duaLangkah + ['sejakTeks' => $duaLangkah['sejak'] ? $jamLokal($duaLangkah['sejak']) : ''],
+                    'galat'            => $this->galat,
+                    'galatBagian'      => $this->galatBagian,
+                    'alamatPengaturan' => $this->alamatPengaturan,
+                    'tokenCsrf'        => $this->tokenCsrf,
+                    'fieldCsrf'        => $this->fieldCsrf,
+                ]) ?>
             </div>
 <?php endif ?>
             <div class="tab-pane fade<?= $tab === 'aktivitas' ? ' show active' : '' ?>" id="pengaturan-aktivitas" role="tabpanel" aria-labelledby="pengaturan-tab-aktivitas" tabindex="0">
