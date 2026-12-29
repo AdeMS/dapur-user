@@ -18,6 +18,8 @@ final class Autentikasi
         private readonly PembatasPercobaan $pembatas,
         private readonly ?RiwayatMasuk $riwayat = null,
         private readonly BatasanDomain $domain = new BatasanDomain(),
+        /** Verifikasi dua langkah (2.19); null = tidak dipakai. */
+        private readonly ?DuaLangkah $dua = null,
     ) {
     }
 
@@ -66,9 +68,51 @@ final class Autentikasi
         }
 
         $this->pembatas->bersihkan($email, $ip);
+
+        // Akun dengan verifikasi dua langkah belum dianggap masuk: "Masuk" baru dicatat sesudah kodenya benar.
+        if ($this->dua?->aktif($user->id)) {
+            return new HasilMasuk(HasilMasuk::KODE, $user);
+        }
+
         $this->user->catatMasuk($user->id);
         $this->riwayat?->catat(RiwayatMasuk::MASUK, $user->id, $lingkup, $ip, $perangkat, $email);
 
         return new HasilMasuk(HasilMasuk::BERHASIL, $user);
+    }
+
+    /**
+     * Langkah kedua: mencocokkan kode dari aplikasi autentikator atau kode cadangan, lalu mencatat hasilnya.
+     *
+     * Salah kode dihitung pembatas per akun (bukan per email yang diketik), dan percobaan yang sudah dibatasi tidak
+     * dicatat di riwayat.
+     *
+     * @return 'kode'|'cadangan'|'salah'|'dibatasi'
+     */
+    public function kode(User $user, string $masukan, string $email, string $ip, string $lingkup, string $perangkat = ''): string
+    {
+        $kunci = self::kunciKode($user->id);
+        if ($this->dua === null || $this->pembatas->terkunci($kunci, $ip)) {
+            return 'dibatasi';
+        }
+
+        $cara = $this->dua->periksa($user->id, $masukan);
+        if ($cara === null) {
+            $this->pembatas->catat($kunci, $ip);
+            $this->riwayat?->catat(RiwayatMasuk::KODE_SALAH, $user->id, $lingkup, $ip, $perangkat, $email);
+
+            return 'salah';
+        }
+
+        $this->pembatas->bersihkan($kunci, $ip);
+        $this->user->catatMasuk($user->id);
+        $this->riwayat?->catat($cara === 'cadangan' ? RiwayatMasuk::MASUK_CADANGAN : RiwayatMasuk::MASUK, $user->id, $lingkup, $ip, $perangkat, $email);
+
+        return $cara;
+    }
+
+    /** Kunci pembatas untuk salah kode: per akun, terpisah dari salah kata sandi. */
+    public static function kunciKode(int $userId): string
+    {
+        return 'dua-langkah:' . $userId;
     }
 }
