@@ -1,0 +1,27 @@
+<?php
+/**
+ * Kabar perubahan verifikasi dua langkah (teks biasa).
+ *
+ * @var string $nama
+ * @var string $peristiwa
+ * @var string $namaWebsite
+ * @var int|null $sisa
+ */
+$kalimat = match ($this->peristiwa) {
+    'aktif'         => 'Verifikasi dua langkah untuk akun Anda sudah diaktifkan. Mulai sekarang, sesudah kata sandi Anda diminta kode dari aplikasi autentikator.',
+    'mati'          => 'Verifikasi dua langkah untuk akun Anda sudah dimatikan. Akun Anda kini hanya dijaga kata sandi.',
+    'atur_ulang'    => 'Verifikasi dua langkah untuk akun Anda diatur ulang oleh admin. Akun Anda kini hanya dijaga kata sandi sampai Anda mengaktifkannya lagi.',
+    'cadangan'      => 'Satu kode cadangan baru saja dipakai untuk masuk ke akun Anda.' . ($this->sisa !== null ? ' Kode cadangan yang tersisa: ' . (int) $this->sisa . '.' : ''),
+    'cadangan_baru' => 'Kode cadangan akun Anda dibuat ulang. Kode cadangan yang lama tidak berlaku lagi.',
+    default         => 'Pengaturan keamanan akun Anda berubah.',
+};
+?>
+Halo <?= $this->nama ?>,
+
+<?= $kalimat ?>
+
+
+Website: <?= $this->namaWebsite ?>
+
+
+Bila bukan Anda yang melakukannya, segera ganti kata sandi Anda dan hubungi admin.
