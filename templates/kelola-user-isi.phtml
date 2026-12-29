@@ -68,7 +68,8 @@ $namaUser = function (array $a): string {
         ? '<a class="link-body-emphasis text-decoration-none" href="' . $this->escapeHtmlAttr($this->alamatProfil . '?u=' . rawurlencode((string) ($a['kode'] ?? $a['id']))) . '">' . $this->escapeHtml($nama) . '</a>'
         : '<span>' . $this->escapeHtml($nama) . '</span>';
 
-    $h .= ($a['diriSendiri'] ? ' <span class="badge text-bg-secondary">Anda</span>' : '') . '</div>';
+    $h .= ($a['diriSendiri'] ? ' <span class="badge text-bg-secondary">Anda</span>' : '')
+        . (($a['duaLangkah'] ?? false) ? ' <i class="bi bi-shield-check text-success" title="Verifikasi dua langkah aktif" role="img" aria-label="Verifikasi dua langkah aktif"></i>' : '') . '</div>';
 
     // Status singkat user, kecil di bawah nama (sejajar dengan nama, sesudah foto).
     return $h . (($a['status'] ?? '') !== ''
@@ -283,6 +284,9 @@ $menuTindakan = function (array $u) use ($aksi, $csrf, $utama): string {
         $bawah[] = $u['aktif']
             ? $item('aktif', 'Nonaktifkan akun', 'bi-person-slash', ['nilai' => '0'], 'Nonaktifkan akun ' . $u['email'] . '? Berlaku di semua website.', ' text-warning-emphasis')
             : $item('aktif', 'Aktifkan akun', 'bi-person-check', ['nilai' => '1'], 'Aktifkan kembali akun ' . $u['email'] . '? Berlaku di semua website.');
+    }
+    if ($u['bisaAturUlangDl'] ?? false) {
+        $bawah[] = $item('atur_ulang_dl', 'Atur ulang verifikasi dua langkah', 'bi-shield-x', [], 'Atur ulang verifikasi dua langkah akun ' . $u['email'] . '? Akun itu akan masuk dengan kata sandi saja sampai mengaktifkannya lagi. Pastikan dulu bahwa yang meminta memang pemilik akunnya.', ' text-warning-emphasis');
     }
     if ($u['bisaCabut']) {
         $bawah[] = $item('cabut', $utama ? 'Cabut akses dashboard' : 'Cabut akses', 'bi-x-circle', [], 'Cabut akses ' . $u['email'] . ' dari sini? Akunnya tidak dihapus.', ' text-danger-emphasis');
