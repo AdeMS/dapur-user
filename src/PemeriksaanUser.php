@@ -35,6 +35,24 @@ final class PemeriksaanUser implements Pemeriksaan
             // Tabel belum dipasang: sudah dilaporkan pemeriksaan database (`php dapur pasang`).
         }
 
+        // Verifikasi dua langkah (2.19): butuh kunci enkripsi di pengaturan dan ekstensi sodium.
+        try {
+            $atur = $c->has(Pengaturan::class) ? $c->get(Pengaturan::class) : null;
+            if (! $atur instanceof Pengaturan) {
+                // Konfigurasi tanpa layanan pengaturan user: tidak ada yang bisa diperiksa.
+            } elseif (! function_exists('sodium_crypto_secretbox')) {
+                yield Hasil::peringatan(self::BAGIAN, 'Ekstensi PHP sodium tidak ada; verifikasi dua langkah tidak tersedia.', 'pasang ekstensi sodium untuk PHP web server');
+            } elseif ($atur->kunciDuaLangkah !== null) {
+                yield Hasil::ok(self::BAGIAN, 'verifikasi dua langkah tersedia' . ($atur->duaLangkah === Pengaturan::DUA_LANGKAH_PILIHAN ? '' : " (wajib: {$atur->duaLangkah})"));
+            } elseif ($atur->duaLangkah !== Pengaturan::DUA_LANGKAH_PILIHAN) {
+                yield Hasil::gagal(self::BAGIAN, "Verifikasi dua langkah diwajibkan ('dua_langkah' => '{$atur->duaLangkah}') tetapi kuncinya belum diatur, jadi tidak ada yang bisa mengaktifkannya.", "isi 'user' => ['kunci_dua_langkah' => ...]; lihat keamanan.local.php.dist");
+            } else {
+                yield Hasil::ok(self::BAGIAN, "verifikasi dua langkah belum disiapkan (pilihan; isi 'kunci_dua_langkah' untuk memakainya)");
+            }
+        } catch (Throwable $e) {
+            yield Hasil::gagal(self::BAGIAN, 'Pengaturan verifikasi dua langkah tidak sah: ' . self::satuBaris($e), "periksa 'user' => ['dua_langkah', 'kunci_dua_langkah']");
+        }
+
         // Foto profil: disimpan paket lain (mis. adems/dapur-berkas, diperiksa di sana) atau di folder foto bawaan.
         $foto = PabrikLayanan::penyimpanFoto($c);
         if (! FotoUser::didukung()) {
