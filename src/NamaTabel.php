@@ -89,4 +89,16 @@ final class NamaTabel
     {
         return $this->awalan . 'user_ingat';
     }
+
+    /** Rahasia verifikasi dua langkah tiap akun (2.19). */
+    public function duaLangkah(): string
+    {
+        return $this->awalan . 'user_dua_langkah';
+    }
+
+    /** Kode cadangan verifikasi dua langkah (2.19). */
+    public function kodeCadangan(): string
+    {
+        return $this->awalan . 'user_kode_cadangan';
+    }
 }
