@@ -7,6 +7,8 @@ namespace AdeMS\Dapur\User\Handler;
 use AdeMS\Dapur\Email\GagalKirim;
 use AdeMS\Dapur\User\BatasanDomain;
 use AdeMS\Dapur\User\DaftarUser;
+use AdeMS\Dapur\User\IngatPerangkat;
+use AdeMS\Dapur\User\DuaLangkah;
 use AdeMS\Dapur\User\DaftarWebsite;
 use AdeMS\Dapur\User\KataSandiSementara;
 use AdeMS\Dapur\User\Konteks;
@@ -88,6 +90,9 @@ final class KelolaUserHandler implements RequestHandlerInterface
         private readonly string $namaWebsite = 'Dapur AdeMS',
         private readonly BatasanDomain $domain = new BatasanDomain(),
         private readonly ?DaftarWebsite $daftarWebsite = null,
+        /** Verifikasi dua langkah (2.19): tanda di daftar user dan tindakan atur ulang. */
+        private readonly ?DuaLangkah $dua = null,
+        private readonly ?IngatPerangkat $ingat = null,
     ) {
     }
 
@@ -143,6 +148,7 @@ final class KelolaUserHandler implements RequestHandlerInterface
             'aktif'  => $this->aturAktif($request, $user, $sesi, $isi),
             'undang' => $this->undangUlang($request, $user, $sesi, $isi),
             'lepas_email' => $this->lepasEmail($request, $user, $sesi, $isi),
+            'atur_ulang_dl' => $this->aturUlangDuaLangkah($request, $user, $sesi, $isi),
             'akses_website' => $this->aksesWebsite($request, $user, $sesi, $isi),
             'cabut_website' => $this->cabutWebsite($request, $user, $sesi, $isi),
             default  => $this->galat($request, $user, 'Permintaan tidak dikenal.', 400),
@@ -375,6 +381,50 @@ final class KelolaUserHandler implements RequestHandlerInterface
 
         $this->catat($request, RiwayatAkun::HAPUS_EMAIL, $admin, $target->id, $email);
         $sesi->simpan(ProfilHandler::SESI_PESAN, "{$email} sudah dilepas dari akun {$target->nama} dan tidak bisa dipakai login lagi.");
+
+        return new RedirectResponse($this->pintu->alamatKelolaUser());
+    }
+
+    /**
+     * Mengatur ulang (mematikan) verifikasi dua langkah sebuah akun yang kehilangan HP dan kode cadangannya. Hanya
+     * admin super di dashboard utama, karena akun berlaku di semua website. Pemilik akun dikabari lewat email, dan
+     * semua perangkat yang diingat dilupakan.
+     *
+     * @param array<mixed> $isi
+     */
+    private function aturUlangDuaLangkah(ServerRequestInterface $request, User $admin, Sesi $sesi, array $isi): ResponseInterface
+    {
+        if (! $this->bisaLihatSemua($admin) || $this->dua === null) {
+            return $this->galat($request, $admin, 'Verifikasi dua langkah hanya bisa diatur ulang oleh admin super di dashboard utama.', 403);
+        }
+
+        $target = $this->daftar->cariId($this->daftar->idDari($isi['user'] ?? $isi['user_id'] ?? null) ?? 0);
+        if ($target === null) {
+            return $this->galat($request, $admin, 'Akun tidak ditemukan.', 404);
+        }
+        if ($target->id === $admin->id) {
+            return $this->galat($request, $admin, 'Untuk akun Anda sendiri, matikan dari Pengaturan & Privasi > Keamanan.', 422);
+        }
+        if (! $this->dua->matikan($target->id)) {
+            return $this->galat($request, $admin, "Akun {$target->nama} tidak memakai verifikasi dua langkah.", 409);
+        }
+
+        if ($this->ingat !== null && $this->ingat->tersedia()) {
+            $this->ingat->lupakanSemua($target->id);
+        }
+        $this->catat($request, RiwayatAkun::DUA_LANGKAH_ULANG, $admin, $target->id, 'Verifikasi dua langkah diatur ulang');
+
+        $kabar = '';
+        try {
+            if ($this->surat !== null && $this->surat->aktif()) {
+                $this->surat->kirimKabarKeamanan($target, SuratUser::KEAMANAN_ATUR_ULANG, $this->namaWebsite);
+                $kabar = ' Pemilik akun sudah dikabari lewat email.';
+            }
+        } catch (\Throwable $e) {
+            error_log('dapur-user: kabar atur ulang dua langkah gagal dikirim: ' . $e->getMessage());
+        }
+
+        $sesi->simpan(ProfilHandler::SESI_PESAN, "Verifikasi dua langkah akun {$target->nama} sudah diatur ulang. Akun itu kini masuk dengan kata sandi saja sampai mengaktifkannya lagi." . $kabar);
 
         return new RedirectResponse($this->pintu->alamatKelolaUser());
     }
@@ -757,6 +807,14 @@ final class KelolaUserHandler implements RequestHandlerInterface
             ];
         };
 
+        // Akun yang memakai verifikasi dua langkah, untuk tanda di daftar (kosong bila fiturnya belum siap).
+        $aturUlang = $this->dua !== null && $this->bisaLihatSemua($admin);
+        $duaAktif  = [];
+        try {
+            $duaAktif = $this->dua?->aktifUntuk(array_map('intval', array_keys($pengenal))) ?? [];
+        } catch (\Throwable) {
+        }
+
         foreach ($this->daftar->userDiLingkup($lingkup) as $u) {
             $diri       = $u['id'] === $admin->id;
             $super      = $u['peran'] === DaftarUser::PERAN_ADMIN_SUPER;
@@ -769,6 +827,8 @@ final class KelolaUserHandler implements RequestHandlerInterface
                 'bisaAturAktif' => $this->kelolaAkun && ! $diri && ! ($super && $u['aktif'] && $jumlahAdminSuper <= 1),
                 'bisaUndang'    => $bisaUndang && ! $diri && ! $u['otomatis'] && $u['aktif'] && $u['terakhir_masuk'] === null,
                 'login'         => $u['terakhir_masuk'] === null ? null : $this->waktu($u['terakhir_masuk']),
+                'duaLangkah'    => isset($duaAktif[$u['id']]),
+                'bisaAturUlangDl' => $aturUlang && ! $diri && isset($duaAktif[$u['id']]),
             ];
             $perId[$u['id']] = $baris;
             if (self::cocok($cari, [$u['nama'], $baris['namaTampil'], $u['email']])) {
@@ -829,6 +889,8 @@ final class KelolaUserHandler implements RequestHandlerInterface
                     'bisaCabut'     => $d['bisaCabut'] ?? false,
                     'bisaUndang'    => $d['bisaUndang'] ?? false,
                     'bisaAturWebsite' => $website !== [] && ! $super,
+                    'duaLangkah'      => isset($duaAktif[$a['id']]),
+                    'bisaAturUlangDl' => $aturUlang && $a['id'] !== $admin->id && isset($duaAktif[$a['id']]),
                 ];
             }
         }
