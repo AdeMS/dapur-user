@@ -13,6 +13,7 @@ use AdeMS\Dapur\User\Pintu;
 use AdeMS\Dapur\User\Sesi;
 use AdeMS\Dapur\User\SuratUser;
 use AdeMS\Dapur\User\TokenCsrf;
+use AdeMS\Dapur\User\User;
 use Laminas\Diactoros\Response\HtmlResponse;
 use Laminas\Diactoros\Response\RedirectResponse;
 use Mezzio\Template\TemplateRendererInterface;
@@ -49,6 +50,9 @@ final class MasukHandler implements RequestHandlerInterface
                 return new RedirectResponse($this->pintu->rute());
             }
 
+            // Kembali ke halaman ini berarti langkah kode ditinggalkan: mulai lagi dari kata sandi.
+            $sesi->hapus(WajibMasukMiddleware::SESI_MENUNGGU);
+
             // Pesan dari halaman lain, misalnya setelah kata sandi dibuat lewat tautan email.
             $info = $sesi->ambil(ProfilHandler::SESI_PESAN);
             $sesi->hapus(ProfilHandler::SESI_PESAN);
@@ -80,34 +84,75 @@ final class MasukHandler implements RequestHandlerInterface
             return $this->halaman($sesi, 'Website ini hanya menerima email ' . $this->autentikasi->batasan()->teks() . '. Masuk dengan email tersebut.', $email, 403, null, ($isi['ingat'] ?? '') === '1');
         }
 
-        if ($hasil->status !== HasilMasuk::BERHASIL || $hasil->user === null) {
-            return $this->halaman($sesi, 'Email atau kata sandi salah.', $email, 401, null, ($isi['ingat'] ?? '') === '1');
+        $ingat = ($isi['ingat'] ?? '') === '1';
+
+        if ($hasil->status === HasilMasuk::KODE && $hasil->user !== null) {
+            // Belum dianggap masuk: hanya dicatat siapa yang sedang menunggu kode, lalu pindah ke halaman kode.
+            $sesi->gantiId();
+            $csrf->baru();
+            $sesi->simpan(WajibMasukMiddleware::SESI_MENUNGGU, [
+                'id'    => $hasil->user->id,
+                'email' => DaftarUser::normalkanEmail($email),
+                'ingat' => $ingat,
+                'waktu' => time(),
+            ]);
+
+            return new RedirectResponse($this->pintu->alamatKode());
         }
 
+        if ($hasil->status !== HasilMasuk::BERHASIL || $hasil->user === null) {
+            return $this->halaman($sesi, 'Email atau kata sandi salah.', $email, 401, null, $ingat);
+        }
+
+        return self::selesai($request, $sesi, $this->pintu, $hasil->user, DaftarUser::normalkanEmail($email), $ingat, $this->ingat);
+    }
+
+    /**
+     * Menjadikan session ini "sudah masuk" dan mengalihkan ke halaman yang tadi dituju. Dipakai sesudah kata sandi
+     * benar, dan sesudah kode verifikasi dua langkah benar (KodeMasukHandler).
+     *
+     * @param bool $ingat kotak "Ingat saya" dicentang
+     */
+    public static function selesai(
+        ServerRequestInterface $request,
+        Sesi $sesi,
+        Pintu $pintu,
+        User $user,
+        string $email,
+        bool $ingat,
+        ?IngatPerangkat $perangkat,
+        bool $duaLangkah = false,
+    ): ResponseInterface {
         $tujuan = $sesi->ambil(WajibMasukMiddleware::SESI_TUJUAN);
         $sesi->hapus(WajibMasukMiddleware::SESI_TUJUAN);
+        $sesi->hapus(WajibMasukMiddleware::SESI_MENUNGGU);
 
         $sesi->gantiId();
-        $csrf->baru();
-        $sesi->simpan(WajibMasukMiddleware::SESI_USER, $hasil->user->id);
+        (new TokenCsrf($sesi))->baru();
+        $sesi->simpan(WajibMasukMiddleware::SESI_USER, $user->id);
         $sesi->simpan(WajibMasukMiddleware::SESI_TERAKHIR, time());
-        $sesi->simpan(WajibMasukMiddleware::SESI_SANDI, $hasil->user->sidikSandi());
-        $sesi->simpan(WajibMasukMiddleware::SESI_EMAIL, DaftarUser::normalkanEmail($email));
+        $sesi->simpan(WajibMasukMiddleware::SESI_SANDI, $user->sidikSandi());
+        $sesi->simpan(WajibMasukMiddleware::SESI_EMAIL, $email);
+        if ($duaLangkah) {
+            $sesi->simpan(WajibMasukMiddleware::SESI_DUA_LANGKAH, true);
+        } else {
+            $sesi->hapus(WajibMasukMiddleware::SESI_DUA_LANGKAH);
+        }
 
-        $alih = new RedirectResponse($this->pintu->tujuanSah($tujuan) ? $tujuan : $this->pintu->rute());
-        if (($isi['ingat'] ?? '') !== '1' || ! $this->bisaIngat()) {
+        $alih = new RedirectResponse($pintu->tujuanSah($tujuan) ? $tujuan : $pintu->rute());
+        if (! $ingat || $perangkat === null || ! $perangkat->tersedia()) {
             return $alih;
         }
 
         // "Ingat saya": cookie lama di browser ini (mis. akun lain) dilupakan dulu.
         $lama = $request->getCookieParams()[IngatPerangkat::NAMA_COOKIE] ?? null;
         if (is_string($lama)) {
-            $this->ingat->lupakan($lama);
+            $perangkat->lupakan($lama);
         }
-        $baru = $this->ingat->buat(
-            $hasil->user,
-            $this->pintu->lingkup,
-            DaftarUser::normalkanEmail($email),
+        $baru = $perangkat->buat(
+            $user,
+            $pintu->lingkup,
+            $email,
             (string) ($request->getServerParams()['REMOTE_ADDR'] ?? ''),
             $request->getHeaderLine('User-Agent'),
         );
