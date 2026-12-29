@@ -224,6 +224,26 @@ final class Skema
                 CONSTRAINT {$q("fk_{$a}user_ingat_user")} FOREIGN KEY (user_id)
                     REFERENCES {$q($t->user())} (id) ON DELETE CASCADE
             ) {$opsi}",
+            // 2.19: verifikasi dua langkah. Rahasia terenkripsi (harus bisa dibaca lagi untuk menghitung kode);
+            // langkah_terakhir = selang waktu kode terakhir yang diterima, supaya satu kode tidak dipakai dua kali.
+            $t->duaLangkah() => "CREATE TABLE IF NOT EXISTS {$q($t->duaLangkah())} (
+                user_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+                rahasia VARCHAR(255) NOT NULL,
+                langkah_terakhir BIGINT NOT NULL DEFAULT 0,
+                aktif_pada DATETIME NOT NULL,
+                CONSTRAINT {$q("fk_{$a}user_dua_langkah_user")} FOREIGN KEY (user_id)
+                    REFERENCES {$q($t->user())} (id) ON DELETE CASCADE
+            ) {$opsi}",
+            // 2.19: kode cadangan sekali pakai, disimpan sebagai sidik (cukup dicocokkan).
+            $t->kodeCadangan() => "CREATE TABLE IF NOT EXISTS {$q($t->kodeCadangan())} (
+                id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                user_id BIGINT UNSIGNED NOT NULL,
+                hash CHAR(64) NOT NULL,
+                dipakai_pada DATETIME NULL,
+                KEY {$q("idx_{$a}user_kode_cadangan_user")} (user_id),
+                CONSTRAINT {$q("fk_{$a}user_kode_cadangan_user")} FOREIGN KEY (user_id)
+                    REFERENCES {$q($t->user())} (id) ON DELETE CASCADE
+            ) {$opsi}",
         ];
     }
 
@@ -329,6 +349,18 @@ final class Skema
                 dibuat_pada TEXT NOT NULL,
                 dipakai_pada TEXT NOT NULL,
                 kedaluwarsa TEXT NOT NULL
+            )",
+            $t->duaLangkah() => "CREATE TABLE IF NOT EXISTS {$q($t->duaLangkah())} (
+                user_id INTEGER PRIMARY KEY REFERENCES {$q($t->user())} (id) ON DELETE CASCADE,
+                rahasia TEXT NOT NULL,
+                langkah_terakhir INTEGER NOT NULL DEFAULT 0,
+                aktif_pada TEXT NOT NULL
+            )",
+            $t->kodeCadangan() => "CREATE TABLE IF NOT EXISTS {$q($t->kodeCadangan())} (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL REFERENCES {$q($t->user())} (id) ON DELETE CASCADE,
+                hash TEXT NOT NULL,
+                dipakai_pada TEXT NULL
             )",
         ];
     }
