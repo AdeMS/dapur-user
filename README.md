@@ -47,6 +47,24 @@ vendor/bin/dapur-user buat-admin admin@contoh.com --nama="Nama Lengkap"
 [adems/dapur-database](https://github.com/AdeMS/dapur-database)). Pada Dapur AdeMS sebelum 2.10, pakai
 `vendor/bin/dapur-user pasang`, yang hanya memasang tabel modul ini.
 
+### Memperbarui dari 2.18 ke 2.19
+
+**Jalankan `php dapur pasang`** (dua tabel baru: `user_dua_langkah` dan `user_kode_cadangan`). Sebelum itu semuanya
+berjalan seperti 2.18.
+
+Yang baru adalah [verifikasi dua langkah](#verifikasi-dua-langkah). Fitur ini baru tersedia sesudah kuncinya diisi:
+salin `config/autoload/keamanan.local.php.dist` menjadi `keamanan.local.php`, isi `kunci_dua_langkah`, dan batasi
+izinnya seperti `database.local.php` (grup web server, `640`). Tanpa kunci, login tidak berubah sama sekali.
+
+Yang perlu diperhatikan:
+
+- Modul yang memasang login sendiri (bukan lewat adems/dapur-dashboard) perlu menambahkan rute `<alamat
+  dasar>/masuk/kode` dengan `PabrikLayanan::kodeMasuk()`. adems/dapur-dashboard 2.21 sudah melakukannya.
+- Paket ini kini membutuhkan [chillerlan/php-qrcode](https://github.com/chillerlan/php-qrcode) (lisensi MIT) untuk
+  menggambar kode QR, dan ekstensi PHP `sodium` (bawaan PHP) untuk mengenkripsi rahasianya.
+- `Autentikasi::masuk()` bisa mengembalikan status baru `HasilMasuk::KODE`: kata sandi benar, tetapi kode harus
+  dimasukkan dulu.
+
 ### Memperbarui dari 2.17 ke 2.18
 
 Tanpa `php dapur pasang`. Tab Pengaturan di Pengaturan & Privasi mendapat bagian **Privasi**: sakelar "Tampilkan nama
@@ -300,6 +318,10 @@ return [
 | `user_pengaturan` | `xyz_user_pengaturan` | Pengaturan kecil per user |
 | `user_token` | `xyz_user_token` | Token sekali pakai untuk tautan email (hanya hash-nya) |
 | `user_email` | `xyz_user_email` | Semua email milik akun yang sudah dikonfirmasi |
+| `user_profil` | `xyz_user_profil` | Isian profil: Tentang, dan profil per website |
+| `user_ingat` | `xyz_user_ingat` | Perangkat yang diingat ("Ingat saya"; hanya sidik jari rahasianya) |
+| `user_dua_langkah` | `xyz_user_dua_langkah` | Rahasia verifikasi dua langkah tiap akun, terenkripsi |
+| `user_kode_cadangan` | `xyz_user_kode_cadangan` | Kode cadangan verifikasi dua langkah (hanya sidik jarinya) |
 
 Sejak 2.5, awalan sebaiknya ditulis di pengaturan bersama semua modul (ikut dipakai tabel catatan `dapur_skema`):
 
@@ -323,6 +345,7 @@ vendor/bin/dapur-user cabut-akses <email>             # mencabut akses user dari
 vendor/bin/dapur-user riwayat-akun [<email>]          # perubahan akun di lingkup ini, atau pada satu user
 vendor/bin/dapur-user daftar-email <email>            # semua email satu akun
 vendor/bin/dapur-user tambah-email <email> <baru>     # menambahkan email ke akun tanpa tautan konfirmasi
+vendor/bin/dapur-user atur-ulang-dua-langkah <email>  # mematikan verifikasi dua langkah akun yang kehilangan HP-nya
 vendor/bin/dapur-user gabung-akun <tetap> <tutup>     # menggabungkan akun <tutup> ke akun <tetap>
 ```
 
@@ -753,6 +776,100 @@ cookie `dapur_ingat`; bila session sudah habis, login dipulihkan otomatis dan te
   ikut berakhir.
 - Mengganti kata sandi, mengganti email, dan menggabungkan akun tetap meminta kata sandi.
 
+## Verifikasi dua langkah
+
+Sejak 2.19, akun bisa meminta syarat kedua saat masuk: sesudah kata sandi, **kode enam angka dari aplikasi
+autentikator** di HP (Google Authenticator, Microsoft Authenticator, Aegis, 2FAS, dan sejenisnya). Orang yang hanya
+tahu kata sandi tidak bisa masuk.
+
+Caranya mengikuti standar terbuka TOTP ([RFC 6238](https://datatracker.ietf.org/doc/html/rfc6238)): website dan
+aplikasi menyimpan satu rahasia yang sama, lalu dari rahasia itu dan jam saat ini keduanya menghitung kode yang
+berganti tiap 30 detik. Tidak ada SMS, layanan luar, maupun biaya. Hitungannya ada di kelas `Totp`, dan diuji dengan
+contoh resmi RFC itu.
+
+### Menyiapkan
+
+1. Jalankan `php dapur pasang`.
+2. Salin `config/autoload/keamanan.local.php.dist` menjadi `keamanan.local.php`, lalu isi kuncinya:
+
+   ```bash
+   php -r 'echo base64_encode(random_bytes(32)), PHP_EOL;'
+   ```
+
+   ```php
+   return ['user' => ['kunci_dua_langkah' => '<hasil perintah di atas>']];
+   ```
+
+3. Batasi izin berkas itu (grup web server, `640`), jalankan `php dapur periksa`, lalu hapus cache konfigurasi.
+
+Taruh kunci di pengaturan **inti** supaya sama untuk semua website, karena akun dipakai bersama. **Simpan salinan
+kunci di luar server.** Bila kunci hilang atau diganti, rahasia yang tersimpan tidak bisa dibuka lagi: akun yang sudah
+mengaktifkan perlu diatur ulang dari terminal, lalu mengaktifkannya lagi.
+
+### Untuk pemakai
+
+Di Pengaturan & Privasi, tab **Keamanan**:
+
+- **Aktifkan**: tulis kata sandi, pindai kode QR (atau ketik kuncinya), lalu tulis satu kode dari aplikasi. Verifikasi
+  baru aktif sesudah kode itu benar, sehingga pemindaian yang gagal tidak mengunci akun.
+- **Kode cadangan**: sepuluh kode sekali pakai, ditampilkan **satu kali** saat diaktifkan, untuk keadaan HP tidak ada.
+  Bisa dibuat ulang kapan saja; kode lama langsung tidak berlaku.
+- **Matikan**: butuh kata sandi dan satu kode. Semua perangkat yang diingat ikut dilupakan.
+
+Saat masuk, halaman kedua meminta kode. Sampai kodenya benar, session belum dianggap masuk. Kode harus dimasukkan
+dalam 5 menit; lewat itu, mulai lagi dari kata sandi.
+
+Perangkat yang dicentang **Ingat saya** tidak ditanya kode lagi selama masih diingat. Kuki perangkat itu baru dibuat
+sesudah kode benar.
+
+### Mewajibkan
+
+```php
+'user' => ['dua_langkah' => 'admin'],   // 'pilihan' (bawaan), 'admin', atau 'semua'
+```
+
+| Nilai | Artinya |
+|---|---|
+| `pilihan` | Tiap orang memutuskan sendiri |
+| `admin` | Wajib untuk Admin Super dan Admin Website |
+| `semua` | Wajib untuk semua akun di website itu |
+
+Pengaturan ini boleh berbeda tiap website. Orang yang wajib tetapi belum mengaktifkan tetap bisa masuk, lalu
+diarahkan ke tab Keamanan dan tidak bisa membuka halaman lain sampai selesai. Bila kebijakan mewajibkan tetapi kunci
+belum diisi, tidak ada yang ditahan, dan `php dapur periksa` melaporkannya sebagai kegagalan.
+
+### Bila HP dan kode cadangan hilang
+
+Pemilik akun tidak bisa memulihkannya sendiri. Yang bisa mengatur ulang:
+
+- **Admin Super**, dari menu User di dashboard utama: **Atur ulang verifikasi dua langkah** pada akun itu. Pemilik akun
+  dikabari lewat email.
+- **Pengelola server**: `php vendor/bin/dapur-user atur-ulang-dua-langkah <email>`, misalnya untuk Admin Super
+  terakhir yang terkunci.
+
+Admin Website tidak bisa, karena akun berlaku di semua website. Pastikan dulu bahwa yang meminta memang pemilik
+akunnya: mengatur ulang berarti akun itu kembali dijaga kata sandi saja.
+
+"Lupa kata sandi" tidak mematikan verifikasi dua langkah. Kalau tidak begitu, orang yang menguasai email bisa
+melewati langkah kedua.
+
+### Yang disimpan dan pengamannya
+
+- Rahasia tiap akun disimpan **terenkripsi** (libsodium) dengan kunci dari berkas pengaturan. Rahasia harus bisa
+  dibaca lagi karena server ikut menghitung kode, jadi tidak bisa disimpan sebagai hash seperti kata sandi. Dengan
+  enkripsi, salinan database saja tidak cukup untuk membuat kode.
+- Kode cadangan disimpan sebagai sidik jari SHA-256.
+- Satu kode tidak bisa dipakai dua kali: nomor selang waktu kode terakhir dicatat.
+- Kode diterima untuk selang sekarang dan satu selang sebelum serta sesudahnya, untuk jam HP yang sedikit meleset.
+  Jam **server** harus benar.
+- Salah kode dibatasi per akun, dengan pembatas yang sama seperti kata sandi.
+- Riwayat masuk mencatat **Kode salah** dan **Masuk (kode cadangan)**; riwayat akun mencatat diaktifkan, dimatikan,
+  diatur ulang, dan kode cadangan dibuat ulang.
+- Pemilik akun dikabari lewat email saat verifikasi diaktifkan, dimatikan, atau diatur ulang, saat kode cadangan
+  dibuat ulang, dan saat satu kode cadangan dipakai untuk masuk. Email tidak pernah memuat kode atau rahasia.
+- Kode QR digambar di server sendiri; rahasia tidak dikirim ke layanan mana pun.
+- Saat dua akun digabungkan, verifikasi akun yang dipertahankan tetap, dan milik akun yang ditutup dibuang.
+
 ## Pemeriksaan server
 
 Dengan [adems/dapur-database](https://github.com/AdeMS/dapur-database) 1.3 dan Dapur AdeMS 2.15, perintah
@@ -842,6 +959,8 @@ aktif dan nonaktif berlaku di semua lingkup.
 - "Ingat saya" (2.10) memakai cookie terpisah yang rahasianya diganti setiap kali dipakai dan hanya disimpan sebagai
   sidik jari; lihat [Ingat saya](#ingat-saya).
 - Alamat dan form memakai kode acak akun (2.6), bukan nomor akun, sehingga akun lain tidak bisa ditebak dari alamat.
+- Verifikasi dua langkah (2.19) dengan kode dari aplikasi autentikator; lihat
+  [Verifikasi dua langkah](#verifikasi-dua-langkah).
 
 ## Uji
 
