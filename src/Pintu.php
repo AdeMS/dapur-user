@@ -50,6 +50,12 @@ final class Pintu
         return $this->rute('/masuk');
     }
 
+    /** Halaman kode verifikasi dua langkah, sesudah kata sandi benar (2.19). */
+    public function alamatKode(): string
+    {
+        return $this->rute('/masuk/kode');
+    }
+
     public function alamatKeluar(): string
     {
         return $this->rute('/keluar');
@@ -118,6 +124,6 @@ final class Pintu
             return false;
         }
 
-        return ! in_array($jalur, [$this->alamatMasuk(), $this->alamatKeluar()], true);
+        return ! in_array($jalur, [$this->alamatMasuk(), $this->alamatKode(), $this->alamatKeluar()], true);
     }
 }
