@@ -32,6 +32,12 @@ final class RiwayatMasuk
     /** Cookie "Ingat saya" dengan rahasia yang salah: kemungkinan dicuri; semua perangkat diingat dilupakan (2.10). */
     public const INGAT_CURIGA = 'ingat_curiga';
 
+    /** Kata sandi benar, tetapi kode verifikasi dua langkah salah (2.19). */
+    public const KODE_SALAH = 'kode_salah';
+
+    /** Masuk dengan kode cadangan, bukan kode dari aplikasi autentikator (2.19). */
+    public const MASUK_CADANGAN = 'masuk_cadangan';
+
     /** Label peristiwa untuk tampilan. */
     private const LABEL = [
         self::MASUK       => 'Masuk',
@@ -41,6 +47,8 @@ final class RiwayatMasuk
         self::DITOLAK_DOMAIN => 'Ditolak (domain)',
         self::MASUK_INGAT    => 'Masuk (diingat)',
         self::INGAT_CURIGA   => 'Cookie diingat ditolak',
+        self::KODE_SALAH     => 'Kode salah',
+        self::MASUK_CADANGAN => 'Masuk (kode cadangan)',
     ];
 
     private const PANJANG_PERANGKAT = 255;
